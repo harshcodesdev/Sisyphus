@@ -1,0 +1,26 @@
+{
+  "name": "sisyphus",
+  "version": "1.0.0",
+  "description": "Startup discovery and person-level Gmail outreach, with an independent job inbox",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server/index.js",
+    "dev": "node --disable-warning=ExperimentalWarning --watch server/index.js",
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "cheerio": "^1.2.0",
+    "express": "^5.2.1",
+    "fast-xml-parser": "^5.11.2",
+    "google-auth-library": "^11.3.4",
+    "ipaddr.js": "1.9.1",
+    "undici": "7.30.2"
+  },
+  "engines": {
+    "node": ">=22.5"
+  }
+}
