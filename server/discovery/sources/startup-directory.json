@@ -1,0 +1,146 @@
+[
+  {
+    "name": "Hevo Data",
+    "domain": "hevodata.com",
+    "stage": "Series B",
+    "sector": "Devtools",
+    "description": "No-code data pipelines.",
+    "city": "Bengaluru",
+    "evidence": "Stage recorded in startup map snapshot on 2026-10-12T10:33:17.766Z"
+  },
+  {
+    "name": "100ms",
+    "domain": "100ms.live",
+    "stage": "Series A",
+    "sector": "Devtools",
+    "description": "Live video infrastructure.",
+    "city": "Bengaluru",
+    "evidence": "Stage recorded in startup map snapshot on 2026-10-12T10:33:17.766Z"
+  },
+  {
+    "name": "TrueFoundry",
+    "domain": "truefoundry.com",
+    "stage": "Series A",
+    "sector": "AI",
+    "description": "AI/ML deployment platform.",
+    "city": "Bengaluru",
+    "evidence": "Stage recorded in startup map snapshot on 2026-10-12T10:33:17.766Z"
+  },
+  {
+    "name": "DevRev",
+    "domain": "devrev.ai",
+    "stage": "Series A",
+    "sector": "AI",
+    "description": "AgentOS for support and product.",
+    "city": "Bengaluru",
+    "evidence": "Stage recorded in startup map snapshot on 2026-10-12T10:33:17.766Z"
+  },
+  {
+    "name": "Entropik",
+    "domain": "entropik.io",
+    "stage": "Series B",
+    "sector": "AI",
+    "description": "AI consumer research.",
+    "city": "Bengaluru",
+    "evidence": "Stage recorded in startup map snapshot on 2026-10-12T10:33:17.766Z"
+  },
+  {
+    "name": "SpotDraft",
+    "domain": "spotdraft.com",
+    "stage": "Series B",
+    "sector": "SaaS",
+    "description": "Contract lifecycle management.",
+    "city": "Bengaluru",
+    "evidence": "Stage recorded in startup map snapshot on 2026-10-12T10:33:17.766Z"
+  },
+  {
+    "name": "Ema",
+    "domain": "ema.co",
+    "stage": "Series A",
+    "sector": "AI",
+    "description": "Universal AI employee.",
+    "city": "Bengaluru",
+    "evidence": "Stage recorded in startup map snapshot on 2026-10-12T10:33:17.766Z"
+  },
+  {
+    "name": "Composio",
+    "domain": "composio.dev",
+    "stage": "Series A",
+    "sector": "AI",
+    "description": "Integration platform for AI agents.",
+    "city": "Bengaluru",
+    "evidence": "Stage recorded in startup map snapshot on 2026-10-12T10:33:17.766Z"
+  },
+  {
+    "name": "Sarvam AI",
+    "domain": "sarvam.ai",
+    "stage": "Series A",
+    "sector": "AI",
+    "description": "Building India's sovereign LLMs.",
+    "city": "Bengaluru",
+    "evidence": "Stage recorded in startup map snapshot on 2026-10-12T10:33:17.766Z"
+  },
+  {
+    "name": "Newton School",
+    "domain": "newtonschool.co",
+    "stage": "Series B",
+    "sector": "Edtech",
+    "description": "Outcome-based tech education.",
+    "city": "Bengaluru",
+    "evidence": "Stage recorded in startup map snapshot on 2026-10-12T10:33:17.766Z"
+  },
+  {
+    "name": "Bureau",
+    "domain": "bureau.id",
+    "stage": "Series B",
+    "sector": "Fintech",
+    "description": "Identity and fraud decisioning.",
+    "city": "Bengaluru",
+    "evidence": "Stage recorded in startup map snapshot on 2026-10-12T10:33:17.766Z"
+  },
+  {
+    "name": "FamPay",
+    "domain": "fampay.in",
+    "stage": "Series A",
+    "sector": "Fintech",
+    "description": "Payments for teens.",
+    "city": "Bengaluru",
+    "evidence": "Stage recorded in startup map snapshot on 2026-10-12T10:33:17.766Z"
+  },
+  {
+    "name": "Scaler",
+    "domain": "scaler.com",
+    "stage": "Series B",
+    "sector": "Edtech",
+    "description": "Tech upskilling (Scaler, InterviewBit).",
+    "city": "Bengaluru",
+    "evidence": "Stage recorded in startup map snapshot on 2026-10-12T10:33:17.766Z"
+  },
+  {
+    "name": "Krutrim",
+    "domain": "olakrutrim.com",
+    "stage": "Series A",
+    "sector": "AI",
+    "description": "Ola's AI lab building Indian LLMs and silicon.",
+    "city": "Bengaluru",
+    "evidence": "Stage recorded in startup map snapshot on 2026-10-12T10:33:17.766Z"
+  },
+  {
+    "name": "Yulu",
+    "domain": "yulu.bike",
+    "stage": "Series B",
+    "sector": "Consumer",
+    "description": "Shared electric mobility.",
+    "city": "Bengaluru",
+    "evidence": "Stage recorded in startup map snapshot on 2026-10-12T10:33:17.766Z"
+  },
+  {
+    "name": "Ultrahuman",
+    "domain": "ultrahuman.com",
+    "stage": "Series B",
+    "sector": "Consumer",
+    "description": "Smart ring and metabolic health.",
+    "city": "Bengaluru",
+    "evidence": "Stage recorded in startup map snapshot on 2026-10-12T10:33:17.766Z"
+  }
+]
