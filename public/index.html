@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <meta name="color-scheme" content="light">
+    <meta name="theme-color" content="#e3eeec">
+    <title>Sisyphus</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="preload" href="/fonts/libertinus-serif-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/css/base.css">
+    <link rel="stylesheet" href="/css/app.css">
+    <link rel="stylesheet" href="/css/onboarding.css">
+    <link rel="stylesheet" href="/css/views/founders.css">
+    <link rel="stylesheet" href="/css/views/jobs.css">
+    <link rel="stylesheet" href="/css/views/tracker.css">
+    <link rel="stylesheet" href="/css/views/inbox.css">
+    <link rel="stylesheet" href="/css/views/sources.css">
+    <link rel="stylesheet" href="/css/views/profile.css">
+    <link rel="stylesheet" href="/css/views/agent.css">
+  </head>
+  <body>
+    <div class="sky" aria-hidden="true"></div>
+    <header class="topbar">
+      <a class="brand" href="#founders"><img src="/favicon.svg" alt="" width="26" height="26">Sisyphus</a>
+      <nav class="nav" id="nav" aria-label="Workspace"></nav>
+      <div class="topbar-end">
+        <a class="live-pill" id="livePill" href="#sources" title="Live source activity"><i class="dot-live idle"></i><span>Up to date</span></a>
+        <button class="account-button" id="accountButton" aria-haspopup="menu" aria-expanded="false" aria-label="Account"></button>
+        <div class="menu" id="accountMenu" role="menu" hidden></div>
+      </div>
+    </header>
+    <main id="view" class="view" aria-live="polite"></main>
+    <nav class="mobile-nav" id="mobileNav" aria-label="Workspace"></nav>
+    <div id="onboarding"></div>
+    <script type="module" src="/js/app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,20 @@
+/* Local type and colour tokens from the editorial UI refresh. */
+@font-face{font-family:Geist;src:url(/fonts/geist-latin-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Libertinus Serif";src:url(/fonts/libertinus-serif-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
+
+:root{
+  color-scheme:light;
+  --sans:Geist,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --serif:"Libertinus Serif",ui-serif,Georgia,serif;
+  --button:#171717;--on-button:#fff;--blue:#252525;--blue-hi:#555;--blue-soft:#f1f1ef;--blue-ink:#242424;
+  --ink:#151515;--ink2:#333;--muted:#6a6a68;--muted2:#8a8a87;
+  --line:#e8e8e5;--line2:#f0f0ed;--bg:#fafaf8;--card:#fff;--chip:#f4f4f2;--hover:#cfcfca;
+  --green:#15803d;--green-bg:#ecf8f0;--amber:#9a5b00;--amber-bg:#fdf5e4;--red:#b42318;--red-bg:#fdf0ee;--violet:#6d4fd8;--violet-bg:#f3f0ff;
+  --shadow:0 1px 2px #0000000a,0 4px 16px #0000000a;--shadow-lg:0 24px 70px #00000026;
+}
+body{font-family:var(--sans);-webkit-font-smoothing:antialiased}
+h1,h2{font-family:var(--serif);font-weight:400;letter-spacing:-.015em}
+.appearance{font:inherit;font-size:13px;color:var(--ink2);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:7px 10px;cursor:pointer}
+:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+
+.brand::before{content:"" !important;display:inline-block;width:.9em;height:.9em;vertical-align:-.06em;background:url(/landing/mark.svg) center/contain no-repeat;margin-right:.32em}
