@@ -1,0 +1,54 @@
+/* Tracker view styles. Builds on base.css tokens. */
+/* ---- Board ---- */
+.board{display:grid;grid-template-columns:repeat(5,minmax(216px,1fr));gap:12px;overflow-x:auto;padding:2px 2px 14px;align-items:start;scrollbar-width:thin}
+.kcol{display:grid;gap:10px;align-content:start;min-height:420px;padding:10px;border-radius:var(--r-lg);background:#e9efeab3;border:1.5px dashed transparent;
+  transition:background var(--med) var(--ease),border-color var(--med) var(--ease),box-shadow var(--med)}
+.board.is-empty .kcol{min-height:220px}
+.board.dragging .kcol{border-color:#cfdcd2}
+.kcol.over{background:#e2eedb;border-color:#9fc293;box-shadow:inset 0 0 0 4px #ffffff80}
+.kcol header{display:flex;align-items:center;gap:8px;padding:4px 6px 2px;font-size:13.5px}
+.kcol header b{font-weight:600}
+.kcount{margin-left:auto;min-width:24px;height:22px;padding:0 7px;border-radius:999px;background:#fff;font-size:12px;font-weight:600;display:grid;place-items:center;color:var(--muted)}
+.kdot{width:8px;height:8px;border-radius:50%;background:var(--faint);box-shadow:0 0 0 3px #ffffffa0}
+.kdot.blue{background:var(--blue)}.kdot.gold{background:var(--gold)}.kdot.green{background:var(--green)}.kdot.muted{background:#c3ccc8}
+.kcards{display:grid;gap:8px;min-height:64px;align-content:start}
+/* An empty column shows where a card would land. */
+.kcards:empty::before{content:attr(data-hint);display:grid;place-items:center;height:64px;border-radius:14px;border:1.5px dashed #d5dfd8;font-size:12.5px;color:transparent;
+  transition:border-color var(--med),color var(--med)}
+.board.dragging .kcards:empty::before{color:var(--faint)}
+.kcol.over .kcards:empty::before{border-color:#9fc293;color:var(--green)}
+
+/* ---- Card ---- */
+.kcard{display:grid;gap:8px;padding:12px;border-radius:14px;background:#fff;border:1px solid #0f2a2110;box-shadow:var(--shadow-1);cursor:grab;
+  transition:box-shadow var(--med) var(--ease),opacity var(--med),transform var(--med) var(--ease)}
+.kcard:hover{box-shadow:var(--shadow-2);transform:translateY(-1px)}
+.kcard:active{cursor:grabbing}
+.kcard.dragging{opacity:.35;transform:scale(.97);box-shadow:none}
+.kcard-top{display:flex;align-items:center;gap:8px;min-width:0}
+.kcard-company{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;font-weight:550;color:var(--muted)}
+.kcard-top .badge{height:20px;padding:0 7px;font-size:11px}
+.kcard-title{font-weight:600;font-size:14px;line-height:1.35;text-decoration:none;text-wrap:pretty}
+.kcard-title:hover{text-decoration:underline}
+.kcard-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--faint)}
+.kcard-foot>span{display:inline-flex;align-items:center;gap:4px}
+.kcard-foot .icon{width:12px;height:12px}
+.kcard-move{position:relative;display:inline-flex;align-items:center;gap:3px;height:24px;padding:0 6px 0 8px;border-radius:999px;color:var(--muted);font-weight:550;
+  transition:background var(--fast),color var(--fast)}
+.kcard-move:hover,.kcard-move:focus-within{background:var(--surface-2);color:var(--ink)}
+.kcard-move:focus-within{box-shadow:0 0 0 2px var(--brand-2)}
+.kcard-move select{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer;font:inherit}
+
+/* ---- Empty board ---- */
+.board-empty{display:flex;align-items:center;gap:16px;padding:18px 20px;margin-bottom:14px}
+.board-empty>.icon{width:40px;height:40px;padding:10px;border-radius:12px;background:var(--lime);color:var(--brand);flex:none}
+.board-empty div{flex:1;display:grid;gap:2px}
+.board-empty h3{font:400 21px/1.2 var(--serif)}
+.board-empty .btn .icon{width:15px;height:15px}
+
+@media (max-width:720px){
+  .board{grid-template-columns:repeat(5,78vw);margin:0 -14px;padding:2px 14px 14px;scroll-snap-type:x mandatory;scroll-padding:0 14px;scrollbar-width:none}
+  .board::-webkit-scrollbar{display:none}
+  .kcol{scroll-snap-align:start;min-height:300px}
+  .board-empty{flex-wrap:wrap}
+  .board-empty .btn{width:100%}
+}
