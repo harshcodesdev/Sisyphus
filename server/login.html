@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="/landing/mark.svg" type="image/svg+xml"><title>Sign in · Sisyphus</title>
+<link rel="preload" href="/fonts/libertinus-serif-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/theme.css">
+<link rel="stylesheet" href="/landing/landing.css">
+</head><body>
+<div class="hero-film" aria-hidden="true"><video muted loop playsinline preload="none" poster="/landing/meadow.jpg"></video></div>
+<header><span class="brand">Sisyphus</span><a href="/auth/start">Get started ↗</a></header>
+<main>
+  <div class="landing-hero">
+    <section class="landing-intro">
+      <h1>Find your next <em>dream startup.</em></h1>
+      <p class="lede">Discover early teams, send a personal introduction, and keep the conversation going.</p>
+      <section class="choice">
+        <h2>Where are you looking?</h2>
+        <div class="choices"><a href="/auth/start" data-location="India or remote">India or remote</a><a href="/auth/start" data-location="Anywhere">Anywhere</a></div>      </section>
+      <p class="error" id="error" role="alert" hidden></p>
+    </section>
+    <section class="app-demo" aria-label="Sisyphus preview: your agent finds startups that fit your experience and drafts the introduction for you to approve">
+      <div class="demo-window">
+        <div class="window-bar" aria-hidden="true"><span class="traffic"><i></i><i></i><i></i></span><span class="demo-title">Sisyphus</span></div>
+        <div class="demo-main">
+          <div class="demo-head" role="tablist" aria-label="Preview sections">
+            <button type="button" role="tab" data-view="startups" aria-selected="false">Startups</button>
+            <button type="button" role="tab" data-view="outreach" aria-selected="true" class="on">Cold outreach</button>
+            <button type="button" role="tab" data-view="jobs" aria-selected="false">Jobs</button>
+            <span class="agent-pill" aria-hidden="true"><i></i><span>Agent working</span></span>
+          </div>
+          <div class="demo-view" data-view="outreach" aria-hidden="true">
+            <aside class="agent-pane">
+              <div class="you-card">
+                <p class="pane-label">Your context</p>
+                <div class="you-head"><i>Y</i><div><b>You</b><small>AI &amp; full-stack engineer</small></div></div>
+                <div class="you-chips"><span data-skill="agents">Agent workflows</span><span data-skill="evals">LLM evals</span><span data-skill="realtime">Go · WebSockets</span><span data-skill="fullstack">Next.js · Postgres</span></div>
+              </div>
+              <p class="pane-label">Agent</p>
+              <div class="agent-steps"></div>
+              <div class="agent-stage"></div>
+              <p class="agent-caption"></p>
+            </aside>
+            <div class="thread-pane"></div>
+          </div>
+          <div class="demo-view" data-view="startups" hidden><p class="view-note">Ranked by how well your experience fits what each team is building.</p><ul class="match-list"></ul></div>
+          <div class="demo-view" data-view="jobs" hidden><p class="view-note">Open roles that match your skills, newest first.</p><ul class="job-list"></ul></div>
+        </div>
+      </div>
+      <svg class="demo-cursor" viewBox="0 0 20 24" aria-hidden="true"><path d="M2 2v18l5-5 3.4 7.2 3-1.4L10 13.6h7z" fill="#151515" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>
+    </section>
+  </div>
+  <section class="trail" aria-labelledby="trailTitle">
+    <p class="trail-eyebrow">The paper trail</p>
+    <h2 id="trailTitle">Every introduction, <em>stamped as it travels.</em></h2>
+    <svg width="0" height="0" aria-hidden="true" style="position:absolute"><filter id="trailInk"><feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="4" result="noise"/><feColorMatrix in="noise" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -3.2 0 0 0 2.5" result="holes"/><feComposite in="SourceGraphic" in2="holes" operator="in" result="ink"/><feDisplacementMap in="ink" in2="noise" scale="2.4"/></filter></svg>
+    <div class="trail-desk" aria-hidden="true"></div>
+    <div class="trail-track">
+      <div class="trail-rail"><i></i></div>
+      <ol class="trail-steps">
+        <li>Found<small>A funding note names the team</small></li>
+        <li>Researched<small>Facts cited to their sources</small></li>
+        <li>Introduced<small>Sent from your own Gmail</small></li>
+        <li>Replied<small>The founder writes back</small></li>
+        <li>Offer<small>The letter you were after</small></li>
+      </ol>
+    </div>
+  </section>
+  <section class="featured" aria-label="Featured startups"><h2>Explore the startup directory</h2><div id="featuredTeams"></div></section>
+</main>
+<script type="module" src="/landing/app-demo.js"></script>
+<script type="module" src="/landing/paper-trail.js"></script>
+<script>
+for (const link of document.querySelectorAll('[data-location]')) link.onclick=()=>sessionStorage.setItem('searchLocation',link.dataset.location);
+const film=document.querySelector('video');
+function startFilm(){film.src ||= '/c.mp4';film.play().catch(()=>{});}
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !navigator.connection?.saveData) startFilm();
+fetch('/featured-startups').then(r=>r.json()).then(teams=>{
+  for(const team of teams){
+    const a=document.createElement('a'), name=document.createElement('strong'), info=document.createElement('small');
+    a.href=team.url;a.target='_blank';a.rel='noopener noreferrer';
+    const mark=document.createElement('span');mark.className='team-mark';mark.textContent=(team.name||'?')[0];mark.setAttribute('aria-hidden','true');
+    if(team.logo){const img=document.createElement('img');img.src=team.logo;img.alt='';img.onerror=()=>img.replaceWith(mark);a.append(img);}else a.append(mark);
+    name.textContent=team.name;info.textContent=team.description||'';a.append(name,info);document.querySelector('#featuredTeams').append(a);
+  }
+}).catch(()=>document.querySelector('.featured').hidden=true);
+const errors={unavailable:'Google sign-in is not configured. Add a Google OAuth client to the server environment.',invalid:'This sign-in attempt ended or expired. Start again.',failed:'Google sign-in failed. Try again.',account:'This Google account is not authorized for this Sisyphus workspace.',guest:'Starting without an account is turned off on this server. Continue with Google.',owned:'This workspace is linked to a Google account. Continue with Google.'};
+const code=new URLSearchParams(location.search).get('error');
+if(errors[code]){const el=document.getElementById('error');el.textContent=errors[code];el.hidden=false;}
+</script>
+</body>
+</html>
