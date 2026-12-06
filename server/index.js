@@ -24,6 +24,7 @@ const { coldReachable } = await import('./discovery/startups.js');
 const { aiStatus } = await import('./ai/openrouter.js');
 const { api } = await import('./api/index.js');
 const { log } = await import('./core/bus.js');
+const { recentCompanyJobs } = await import('./discovery/company-jobs.js');
 
 await setupWorkspace();
 
@@ -58,10 +59,12 @@ app.get('/company-logos/:domain', logoRoute);
 // Public: startups with the most live openings, for the landing page.
 app.get('/featured-startups', (req, res) => {
   // Only teams a cold email can reach, the same rule founder matches use.
-  const rows = q.all(`SELECT c.name,c.description,c.domain,c.website,c.startup_status,c.startup_evidence,count(j.id) openings FROM companies c
-    JOIN jobs j ON lower(j.employer)=lower(c.name) AND coalesce(j.published_at,j.first_seen_at)>=date('now','-30 days')
-    WHERE c.startup_status IN ('startup','review') AND c.domain IS NOT NULL GROUP BY c.id ORDER BY openings DESC LIMIT 40`)
-    .filter((c) => coldReachable(c).ok).slice(0, 12);
+  const openings = recentCompanyJobs();
+  const rows = q.all(`SELECT id,name,description,domain,website,startup_status,startup_evidence FROM companies
+    WHERE startup_status IN ('startup','review') AND domain IS NOT NULL`)
+    .filter((c) => openings.has(c.id) && coldReachable(c).ok)
+    .map((c) => ({ ...c, openings: openings.get(c.id).length }))
+    .sort((a, b) => b.openings - a.openings).slice(0, 12);
   res.set('Cache-Control', 'public, max-age=300').json(rows.map((r) => ({
     name: r.name, description: r.description, url: r.website || 'https://' + r.domain, logo: logoUrl(r.domain), openings: r.openings,
   })));

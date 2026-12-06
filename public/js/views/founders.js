@@ -3,7 +3,6 @@ import { esc, firstName, swap, busy, external, plural, motionOk } from '../lib/d
 import { icon, gmailMark } from '../lib/icons.js';
 import { logo, logoStack, ago, avatar, fail, openLayer, closeButton, confirmDialog, toast } from '../lib/ui.js';
 import { get, post, put } from '../lib/api.js';
-import { on } from '../lib/stream.js';
 import { state } from '../state.js';
 import { openKnowledge } from '../components/knowledge.js';
 import { composerHtml, bindComposer } from '../components/composer.js';
@@ -74,11 +73,11 @@ function emptyView(data) {
 }
 
 export async function foundersView({ root, isCurrent }) {
-  await swap(root, skeleton());
-  const stop = on('agent', (e) => { const line = root.querySelector('.agent-line'); if (line && e.label) line.textContent = e.label; });
-  let data, knowledge;
-  try { [data, knowledge] = await Promise.all([get('/matches'), get('/profile').then((p) => p.knowledge || {}).catch(() => ({}))]); }
-  finally { stop(); }
+  // Fast responses can render without flashing the full loading screen.
+  const pending = setTimeout(() => { if (isCurrent()) root.innerHTML = skeleton(); }, 200);
+  let data;
+  try { data = await get('/matches?dashboard=1'); }
+  finally { clearTimeout(pending); }
   if (!isCurrent()) return;
   const me = state.me;
   const matches = data.matches;
@@ -87,13 +86,13 @@ export async function foundersView({ root, isCurrent }) {
   if (!matches.length) {
     await swap(root, emptyView(data));
     root.querySelector('[data-refresh]').onclick = (e) => busy(e.target.closest('button'), async () => {
-      try { await post('/matches', {}); if (isCurrent()) foundersView({ root, isCurrent }); } catch (error) { fail(error); }
+      try { await post('/matches', { force: true }); if (isCurrent()) foundersView({ root, isCurrent }); } catch (error) { fail(error); }
     }, 'Looking');
     return;
   }
 
   const open = () => matches.filter((m) => m.claimed && !m.sentAt).length;
-  const sources = knowledge.sources?.length || 0;
+  const sources = data.researchSources;
   await swap(root, `<div class="page founders">
     <header class="page-head founders-head">
       <div class="headline">${logoStack(matches.slice(0, 5))}
@@ -211,7 +210,12 @@ export async function foundersView({ root, isCurrent }) {
     });
     paintCount(true); saveClaims();
   };
-  root.querySelector('[data-knowledge]')?.addEventListener('click', () => openKnowledge(knowledge, me));
+  root.querySelector('[data-knowledge]')?.addEventListener('click', async () => {
+    try {
+      const { knowledge } = await get('/profile');
+      if (isCurrent()) openKnowledge(knowledge || {}, me);
+    } catch (error) { fail(error); }
+  });
   root.querySelector('[data-refresh]').onclick = async (e) => {
     const button = e.target.closest('button');
     const ok = await confirmDialog({ title: 'Refresh your matches?', body: 'The agent re-ranks startups against the latest openings and looks up any new founders. This uses two or three model calls.', confirm: 'Refresh' });

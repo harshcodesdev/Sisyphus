@@ -8,11 +8,53 @@ const { db, q } = await import('../server/core/db.js');
 const { getPreferences, updatePreferences, companyFits } = await import('../server/core/preferences.js');
 const { withAccount } = await import('../server/core/context.js');
 const { chatTurn, accountUsage } = await import('../server/ai/openrouter.js');
-const { runAgent, getThread, clearThread } = await import('../server/agent/chat.js');
+const { runAgent, getThread, clearThread, TOOLS } = await import('../server/agent/chat.js');
 test.after(() => db.close());
 
 const message = (msg) => Response.json({ choices: [{ message: msg }], usage: { cost: 0 } });
 const call = (name, args, id = name + '-1') => ({ id, type: 'function', function: { name, arguments: JSON.stringify(args) } });
+
+test('a missing company can be imported and its listed contact can receive a reviewed application', (t) => {
+  t.mock.method(globalThis, 'fetch', () => assert.fail('Preparing an application must not send email'));
+  const add = TOOLS.find(({ name }) => name === 'add_startup').run;
+  const prepare = TOOLS.find(({ name }) => name === 'prepare_application').run;
+  const post = {
+    name: 'Fortech Engineering', domain: 'fortecheng.com', city: 'Waterloo, ON',
+    description: 'Engineering firm building software for building design workflows.',
+    contactName: 'Chen Qiu', contactEmail: 'cqiu@fortecheng.com',
+  };
+  const { id, contact } = withAccount({ account: { id: 'applicant' } }, () => {
+    const first = add(post).data;
+    const repeated = add(post).data;
+    assert.equal(first.created, true);
+    assert.equal(repeated.created, false);
+    assert.equal(repeated.id, first.id);
+    assert.equal(repeated.contact.id, first.contact.id);
+    return first;
+  });
+  const email = { companyId: id, contactId: contact.id, subject: 'HN: Full-Stack Software Developer', body: 'Hi Chen, here is my application.' };
+  withAccount({ account: { id: 'another-applicant' } }, () => {
+    assert.throws(() => prepare(email), /active contact/);
+    assert.equal(add({ name: post.name, domain: post.domain }).data.id, id);
+  });
+  withAccount({ account: { id: 'applicant' } }, () => {
+    const draft = prepare(email).view;
+    assert.equal(draft.kind, 'application');
+    assert.equal(draft.item.email, 'cqiu@fortecheng.com');
+    assert.equal(draft.item.subject, email.subject);
+  });
+  const originalToken = process.env.GMAIL_ACCESS_TOKEN;
+  process.env.GMAIL_ACCESS_TOKEN = 'fixture';
+  try {
+    const batch = withAccount({ account: { id: 'applicant' }, admin: true }, () => prepare(email).view.batch);
+    assert.equal(batch.status, 'ready');
+    assert.deepEqual(batch.items.map(({ contactId, email }) => [contactId, email]), [[contact.id, post.contactEmail]]);
+  } finally {
+    if (originalToken === undefined) delete process.env.GMAIL_ACCESS_TOKEN;
+    else process.env.GMAIL_ACCESS_TOKEN = originalToken;
+  }
+  assert.equal(q.get('SELECT count(*) AS n FROM outreach_messages WHERE company_id=?', id).n, 0);
+});
 
 test('preferences keep only valid values and report what changed', () => {
   const { preferences, changes } = updatePreferences({ categories: ['data', 'nonsense'], payMin: 40, payMax: 12, noticeDays: 400, dailyFounders: 20, bogus: 1 });

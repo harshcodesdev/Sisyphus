@@ -8,6 +8,7 @@ import { connectionStatus } from '../outreach/gmail.js';
 import { runSource, runningSources } from '../discovery/scheduler.js';
 import { startResearch, researchState, getKnowledge } from '../research/index.js';
 import { logoUrl } from '../discovery/logos.js';
+import { WORKSPACE_TOOLS } from './workspace-tools.js';
 
 const clean = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
@@ -29,6 +30,7 @@ function overview() {
 }
 
 export const APP_TOOLS = [
+  ...WORKSPACE_TOOLS,
   {
     name: 'app_overview', label: 'Checking how things stand',
     description: 'A snapshot of the whole workspace: matches, claimed founders, emails sent this week, replies, follow-ups due, saved jobs, tracker size, Gmail and research status. Use for "how am I doing", "what should I do next" or a daily summary.',
@@ -47,16 +49,21 @@ export const APP_TOOLS = [
       const board = readBoard(kind);
       const counts = board.stages.map((s) => ({ stage: s, count: board.cards.filter((c) => c.stage === s).length }));
       const cards = board.cards.filter((c) => !stage || c.stage === stage).slice(0, limit)
-        .map((c) => ({ id: c.id, title: c.title, subtitle: c.subtitle, stage: c.stage, logo: c.companyId ? logoUrl(domainOf(c.companyId)) : null }));
+        .map((c) => ({ id: c.id, title: c.title, subtitle: c.subtitle, location: c.location, channel: c.channel, stage: c.stage, logo: c.companyId ? logoUrl(domainOf(c.companyId)) : null }));
       return { ok: true, summary: plural(board.cards.length, 'card'), data: { counts, cards }, view: { kind: 'board', board: kind, counts, items: cards } };
     },
   },
   {
     name: 'move_tracker', label: 'Moving a tracker card',
-    description: 'Move a card to another stage. id comes from get_tracker (a contact id for outreach, a job id for jobs).',
-    parameters: { type: 'object', properties: { kind: { type: 'string', enum: ['outreach', 'jobs'] }, id: { type: 'integer' }, stage: { type: 'string' } }, required: ['kind', 'id', 'stage'] },
-    run({ kind, id, stage }) {
-      moveCard(kind, id, { stage });
+    description: 'Move a card to another stage. Copy id and, for outreach cards, channel from get_tracker. Ask which channel if two cards match.',
+    parameters: { type: 'object', properties: { kind: { type: 'string', enum: ['outreach', 'jobs'] }, id: { type: 'integer' }, stage: { type: 'string' }, channel: { type: 'string', enum: ['Email', 'LinkedIn DM'] } }, required: ['kind', 'id', 'stage'] },
+    run({ kind, id, stage, channel }) {
+      if (kind === 'outreach' && !channel) {
+        const cards = readBoard(kind).cards.filter((card) => card.id === id);
+        if (cards.length > 1) throw new Error('Choose Email or LinkedIn DM for this contact');
+        channel = cards[0]?.channel;
+      }
+      moveCard(kind, id, { stage, channel });
       return { ok: true, summary: `Moved to ${stage}`, view: { kind: 'link', href: '#tracker', label: 'Open tracker' } };
     },
   },
@@ -72,14 +79,14 @@ export const APP_TOOLS = [
   },
   {
     name: 'get_followups', label: 'Checking follow-ups',
-    description: 'Founders who have not replied: follow-ups due now and coming up, with company and contact ids.',
-    parameters: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 20 } } },
-    run({ limit = 8 } = {}) {
+    description: 'Founders who have not replied: follow-ups due now and coming up, with company and contact IDs. Use includeDraft to read current draft bodies before editing.',
+    parameters: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 20 }, includeDraft: { type: 'boolean' } } },
+    run({ limit = 8, includeDraft = false } = {}) {
       const threads = followupThreads().slice(0, limit);
       const items = threads.map((t) => ({ companyId: t.companyId, contactId: t.contactId, name: t.company, logo: logoUrl(t.domain), contact: t.contact.name,
         step: t.step, total: t.total, due: t.due, dueAt: t.dueAt, hasDraft: Boolean(t.draft) }));
       const due = items.filter((i) => i.due).length;
-      return { ok: true, summary: `${due} due now`, data: { followups: items }, view: items.length ? { kind: 'followups', items } : null };
+      return { ok: true, summary: `${due} due now`, data: { followups: includeDraft ? items.map((item, i) => ({ ...item, draft: threads[i].draft })) : items }, view: items.length ? { kind: 'followups', items } : null };
     },
   },
   {
@@ -131,9 +138,9 @@ export const APP_TOOLS = [
       const running = new Set(runningSources());
       const term = `%${clean(query).toLowerCase()}%`;
       const counts = Object.fromEntries(q.all('SELECT source_id,count(*) n FROM jobs GROUP BY 1').map((r) => [r.source_id, r.n]));
-      const items = q.all(`SELECT id,name,enabled,last_status,last_run_at FROM sources WHERE (lower(name) LIKE ? OR lower(id) LIKE ?)
+      const items = q.all(`SELECT id,name,enabled,last_status,last_run_at,created_by FROM sources WHERE (lower(name) LIKE ? OR lower(id) LIKE ?)
         ${failing ? "AND last_status='error'" : ''} ORDER BY enabled DESC, name LIMIT ?`, term, term, limit)
-        .map((s) => ({ id: s.id, name: s.name, enabled: Boolean(s.enabled), status: running.has(s.id) ? 'running' : s.last_status || 'idle', lastRun: s.last_run_at, found: counts[s.id] || 0 }));
+        .map((s) => ({ id: s.id, name: s.name, enabled: Boolean(s.enabled), status: running.has(s.id) ? 'running' : s.last_status || 'idle', lastRun: s.last_run_at, found: counts[s.id] || 0, custom: s.created_by === 'user' }));
       return { ok: true, summary: plural(items.length, 'source'), data: { sources: items }, view: items.length ? { kind: 'sources', items } : null };
     },
   },

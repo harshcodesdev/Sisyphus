@@ -4,18 +4,20 @@ import { esc, plural, motionOk, safeUrl } from '../lib/dom.js';
 import { icon } from '../lib/icons.js';
 import { logo, fail, toast, confirmDialog, ago } from '../lib/ui.js';
 import { get, del, post } from '../lib/api.js';
-import { state } from '../state.js';
+import { state, refreshMe } from '../state.js';
+import { uploadPdf } from '../lib/files.js';
 
 const ENTER = '<svg class="enter-key" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5v6a3 3 0 0 1-3 3H6m0 0 4-4m-4 4 4 4"/></svg>';
+const REVIEW_MAIL = 'Review mail';
 
 // Everything the agent can do, grouped for the Actions panel. Clicking one sends it as a message.
 const ACTIONS = [
   ['Discover', 'search', ['Suggest 3 startups hiring for my skills', 'Find remote backend openings from this week', 'Show my top 5 founder matches', 'Refresh my matches with the latest openings']],
   ['Outreach', 'send', ['Write an email to my top match', 'Claim my top 3 matches and write their emails', 'Prepare emails for my claimed founders', 'Ignore startups I am not interested in']],
   ['Follow-ups', 'clock', ['Which follow-ups are due?', 'Write the follow-ups that are due', 'Stop following up with a founder']],
-  ['Tracker and inbox', 'board', ['How am I doing this week?', 'Show my outreach tracker', 'Check Gmail for new replies', 'Show the latest founder replies']],
-  ['Profile and preferences', 'user', ['Add Rust and Go to my skills', 'Set my expected pay to 18 to 25 LPA', 'I can join in 30 days', 'Only early-stage B2B startups', 'Research my profile again']],
-  ['Sources', 'sources', ['List my job sources', 'Run the YC jobs source now', 'Turn off sources that keep failing']],
+  ['Tracker and inbox', 'board', [REVIEW_MAIL, 'How am I doing this week?', 'Show my outreach tracker', 'Show the latest founder replies']],
+  ['Profile and preferences', 'user', ['Upload my résumé PDF', 'Add Rust and Go to my skills', 'Set my expected pay to 18 to 25 LPA', 'I can join in 30 days', 'Only early-stage B2B startups', 'Research my profile again']],
+  ['Sources', 'sources', ['List my job sources', 'Scan all enabled sources', 'Run the YC jobs source now', 'Turn off sources that keep failing']],
 ];
 
 const SUGGESTIONS = [
@@ -30,7 +32,7 @@ const TOOL_ICON = {
   get_matches: 'sparkle', refresh_matches: 'refresh', claim_companies: 'check', ignore_companies: 'x', write_emails: 'pen',
   prepare_send: 'send', open_page: 'arrow', app_overview: 'chart', get_tracker: 'board', move_tracker: 'board', save_job: 'bookmark',
   get_followups: 'clock', write_followups: 'pen', stop_followups: 'x', sync_inbox: 'inbox', get_replies: 'inbox', list_sources: 'sources',
-  toggle_source: 'sources', run_source: 'play', research_profile: 'sparkle',
+  toggle_source: 'sources', run_source: 'play', research_profile: 'sparkle', review_mail: 'inbox',
 };
 
 // ---- Markdown, small and safe: escaped first, then a few inline and block rules. ----
@@ -103,6 +105,12 @@ function viewHtml(view) {
     return `<div class="av-emails">${view.items.map((e, i) => `<a class="av-email" href="#founders/${e.id}" style="--i:${i}"><div class="av-email-head">${logo(e, 'sm')}<span><span class="faint">To</span> <b>${esc(e.to || e.name + ' team')}</b><span class="faint"> · ${esc(e.name)}</span></span></div>
       <b class="av-email-subject">${esc(e.subject)}</b><p>${esc(e.preview)}…</p></a>`).join('')}</div>`;
   }
+  if (view.kind === 'application') {
+    const { item } = view;
+    const mailto = `mailto:${encodeURIComponent(item.email)}?subject=${encodeURIComponent(item.subject)}&body=${encodeURIComponent(item.body)}`;
+    return `<div class="av-email"><b>${esc(item.subject)}</b><span class="small muted">To ${esc(item.to)} &lt;${esc(item.email)}&gt;</span>
+      <p>${esc(item.body).replace(/\n/g, '<br>')}</p><a class="av-link" href="${esc(mailto)}">Open in mail app ${icon('arrow')}</a></div>`;
+  }
   if (view.kind === 'jobs') {
     return `<div class="av-jobs">${view.items.map((j, i) => `<a class="av-job" href="${esc(safeUrl(j.url))}" target="_blank" rel="noopener noreferrer" style="--i:${i}">${icon('briefcase')}
       <span><b>${esc(j.title)}</b><span class="faint">${esc([j.employer, j.location].filter(Boolean).join(' · '))}</span></span>${icon('external')}</a>`).join('')}</div>`;
@@ -110,10 +118,16 @@ function viewHtml(view) {
   if (view.kind === 'stats') {
     return `<div class="av-stats">${view.items.map((s, i) => `<div class="av-stat" style="--i:${i}"><b>${esc(s.value)}</b><span>${esc(s.label)}</span></div>`).join('')}</div>`;
   }
+  if (view.kind === 'mail_review') {
+    const counts = [['New replies', view.replies], ['Follow-ups due', view.followupsDue], ['Moved to Follow up', view.movedToFollowUp]];
+    return `${viewHtml({ kind: 'stats', items: counts.map(([label, value]) => ({ label, value })) })}
+      ${view.syncWarnings ? '<p class="small muted">Some Gmail threads could not be checked. Review again to finish updating follow-up stages.</p>' : ''}
+      <div class="row-gap"><a class="av-link" href="#inbox">Open Inbox ${icon('arrow')}</a><a class="av-link" href="#tracker/outreach">Open Outreach tracker ${icon('arrow')}</a></div>`;
+  }
   if (view.kind === 'board') {
     return `<div class="av-board"><div class="av-stages">${view.counts.map((c) => `<span class="${c.count ? 'on' : ''}"><b>${c.count}</b>${esc(c.stage)}</span>`).join('')}</div>
       ${view.items.length ? `<div class="av-list">${view.items.map((c, i) => `<a class="av-row" href="#tracker" style="--i:${i}">${logo({ name: c.subtitle || c.title, logo: c.logo }, 'sm')}
-        <span class="av-row-text"><b>${esc(c.title)}</b><span>${esc(c.subtitle || '')}</span></span><span class="av-tag">${esc(c.stage)}</span></a>`).join('')}</div>` : ''}</div>`;
+        <span class="av-row-text"><b>${esc(c.title)}</b><span>${esc([c.subtitle, c.channel || c.location].filter(Boolean).join(' · '))}</span></span><span class="av-tag">${esc(c.stage)}</span></a>`).join('')}</div>` : ''}</div>`;
   }
   if (view.kind === 'followups') {
     return `<div class="av-list">${view.items.map((f, i) => `<a class="av-row" href="#inbox" style="--i:${i}">${logo(f, 'sm')}
@@ -129,6 +143,7 @@ function viewHtml(view) {
       <span class="av-row-text"><b>${esc(src.name)}</b><span>${src.enabled ? SOURCE_STATE[src.status] || 'Not run yet' : 'Off'}${src.found ? ' · ' + plural(src.found, 'opening') : ''}</span></span></a>`).join('')}</div>`;
   }
   if (view.kind === 'link') return `<a class="av-link" href="${esc(view.href)}">${esc(view.label)} ${icon('arrow')}</a>`;
+  if (view.kind === 'upload_pdf') return `<label class="btn sm">${icon('upload')}Choose PDF<input type="file" class="sr-only" accept=".pdf,application/pdf" data-profile-pdf="${esc(view.documentKind)}"></label>`;
   if (view.kind === 'skipped') return skippedHtml(view.skipped);
   if (view.kind === 'send') return sendCardHtml(view.batch);
   return '';
@@ -150,7 +165,7 @@ function sendCardHtml(b) {
         ${open ? `<input type="checkbox" checked>` : `<span class="av-send-state">${r ? RESULT[r.status]?.[0] || '' : ''}</span>`}
         ${logo(it, 'sm')}<span class="av-send-text"><span><b>${esc(it.to)}</b><span class="faint"> · ${esc(it.name)}</span>${it.emailStatus === 'guessed' ? '<span class="badge gold">Guessed address</span>' : ''}</span>
         <span class="av-send-subject">${esc(it.subject)}</span>${r?.error ? `<span class="small red-text">${esc(r.error)}</span>` : ''}</span>
-        <details class="av-send-body"><summary>Read</summary><p>${esc(it.body).replace(/\n/g, '<br>')}</p></details></label>`;
+        <details class="av-send-body"><summary>Read</summary><p class="small muted">To ${esc(it.email)}</p><p>${esc(it.body).replace(/\n/g, '<br>')}</p></details></label>`;
     }).join('')}</div>
     ${skippedHtml(b.skipped)}
     ${open ? `<div class="av-send-foot"><button class="btn ghost sm" data-cancel>Cancel</button><button class="btn primary" data-send>${icon('send')}<span>Send ${plural(b.items.length, 'email')}</span></button></div>` : ''}</div>`;
@@ -288,8 +303,10 @@ export async function agentView({ root, isCurrent }) {
 
   root.innerHTML = `<div class="agent-page">
     <section class="agent-main">
-      <header class="agent-top"><div class="history-wrap"><button class="btn ghost sm" data-history aria-expanded="false">${icon('clock')}History</button>
-          <div class="history-menu" hidden></div></div><button class="btn ghost sm" data-new>${icon('plus')}New chat</button></header>
+      <header class="agent-header"><div class="agent-top"><div class="history-wrap"><button class="btn ghost sm" data-history aria-expanded="false">${icon('clock')}History</button>
+          <div class="history-menu" hidden></div></div><button class="btn ghost sm" data-new>${icon('plus')}New chat</button></div>
+        <div class="mail-review-reminder" hidden>${icon('inbox')}<div><b>Time to review your mail?</b><p class="small muted">I can check replies, flag due follow-ups, and update your tracker.</p></div>
+          <button type="button" class="btn sm" data-review-mail>${REVIEW_MAIL}</button></div></header>
       <div class="thread" aria-live="polite"></div>
       <div class="composer-dock"><div class="actions-panel" hidden role="dialog" aria-label="Actions">${ACTIONS.map(([group, ic, items]) => `<section class="action-group"><h4>${icon(ic)}${esc(group)}</h4>
           ${items.map((a) => `<button type="button" class="action-item" data-prompt="${esc(a)}">${esc(a)}</button>`).join('')}</section>`).join('')}</div>
@@ -302,6 +319,20 @@ export async function agentView({ root, isCurrent }) {
   const thread = $('.thread');
   const input = $('textarea');
   const form = $('.agent-input');
+  const reminder = $('.mail-review-reminder');
+  const reviewButton = $('[data-review-mail]');
+  let reminderTimer;
+  function paintMailReminder(review) {
+    clearTimeout(reminderTimer);
+    if (!isCurrent()) return;
+    reminder.hidden = !review?.due;
+    if (!review?.due && review?.remindAt) reminderTimer = setTimeout(() => {
+      if (isCurrent()) reminder.hidden = false;
+    }, Math.max(0, review.remindAt - Date.now()));
+  }
+  paintMailReminder(data.context?.mailReview);
+  viewSignal.addEventListener('abort', () => clearTimeout(reminderTimer), { once: true });
+  reviewButton.onclick = () => send(REVIEW_MAIL);
 
   const nearBottom = () => thread.scrollHeight - thread.scrollTop - thread.clientHeight < 140;
   let stick = true;
@@ -340,11 +371,13 @@ export async function agentView({ root, isCurrent }) {
     form.classList.toggle('busy', on);
     $('.send-btn').innerHTML = on ? '<span class="spinner"></span>' : icon('arrow');
     $('.send-btn').disabled = on;
+    reviewButton.disabled = on;
   }
 
   async function send(text) {
     text = text.trim();
     if (!text || busy) return;
+    setBusy(true);
     if (thread.querySelector('.agent-empty')) {
       const empty = thread.querySelector('.agent-empty');
       if (motionOk()) await empty.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateY(-8px)', filter: 'blur(4px)' }], { duration: 220, easing: 'ease-in', fill: 'forwards' }).finished;
@@ -356,7 +389,6 @@ export async function agentView({ root, isCurrent }) {
     input.style.height = '';
     stick = true;
     toBottom();
-    setBusy(true);
     const turn = turnRenderer(thread, { live: true, onAsk: settleAsks });
     toBottom();
     try {
@@ -379,7 +411,12 @@ export async function agentView({ root, isCurrent }) {
           if (!line) continue;
           let event;
           try { event = JSON.parse(line); } catch { continue; }
-          if (event.type !== 'context' && isCurrent()) turn.handle(event);
+          if (!isCurrent()) continue;
+          if (event.type === 'context') paintMailReminder(event.context?.mailReview);
+          else turn.handle(event);
+          if (event.type === 'tool_end' && event.view?.kind === 'mail_review') {
+            refreshMe().then(() => document.dispatchEvent(new CustomEvent('followups:changed'))).catch(() => {});
+          }
         }
       }
     } catch (error) {
@@ -430,7 +467,17 @@ export async function agentView({ root, isCurrent }) {
     if (card && e.target.closest('[data-send]')) sendBatch(card, e.target.closest('[data-send]'));
   });
   // Unticking an email updates the count on the Send button.
-  thread.addEventListener('change', (e) => {
+  thread.addEventListener('change', async (e) => {
+    if (e.target.matches('[data-profile-pdf]')) {
+      const picker = e.target;
+      const file = picker.files[0];
+      if (!file) return;
+      picker.disabled = true;
+      try { await uploadPdf(file, picker.dataset.profilePdf); toast('PDF added to your profile'); }
+      catch (error) { fail(error); }
+      finally { picker.value = ''; picker.disabled = false; }
+      return;
+    }
     const card = e.target.closest('.av-send');
     if (!card) return;
     const n = card.querySelectorAll('.av-send-row input:checked').length;

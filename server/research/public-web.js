@@ -25,7 +25,7 @@ const dispatcher = new Agent({ connect: { lookup(host, options, done) {
     done(null, addresses[0].address, addresses[0].family);
   });
 } } });
-export async function fetchPublic(value, { timeoutMs, maxBytes, accept = 'text/html, text/plain' }) {
+export async function fetchPublic(value, { timeoutMs, maxBytes, accept = 'text/html, text/plain', contentType = /text\/|application\/xhtml/i }) {
   const signal = AbortSignal.timeout(timeoutMs);
   let url = publicUrl(value);
   for (let hop = 0; url && hop < 5; hop++) {
@@ -35,7 +35,7 @@ export async function fetchPublic(value, { timeoutMs, maxBytes, accept = 'text/h
       url = publicUrl(new URL(res.headers.get('location'), url).href);
       continue;
     }
-    if (!res.ok || !/text\/|application\/xhtml/i.test(res.headers.get('content-type') || '')) {
+    if (!res.ok || !contentType.test(res.headers.get('content-type') || '')) {
       await res.body?.cancel();
       throw new Error('Public page unavailable (HTTP ' + res.status + ').');
     }

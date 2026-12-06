@@ -2,6 +2,7 @@ import express from 'express';
 import { q, J, nowIso, getSetting, setSetting, userCompany, setCompanyNotes, setContactOverride } from '../core/db.js';
 import { userId } from '../core/context.js';
 import { normName } from '../core/text.js';
+import { recentCompanyJobs } from '../discovery/company-jobs.js';
 import { bus } from '../core/bus.js';
 import { assessStartup, coldReachable } from '../discovery/startups.js';
 import { findMatches, shortlistStale, setIgnored, ignoredIds } from '../outreach/matching.js';
@@ -29,9 +30,12 @@ function matchView(match, claims) {
 // one ranking call, then one founder lookup for companies whose people are still unknown.
 async function matches(req, res, compute) {
   const step = progress('matches');
+  const dashboard = !compute && req.query.dashboard === '1';
   let result = getSetting('shortlist', null);
   const stale = shortlistStale(result);
-  if (compute || stale) {
+  if (dashboard) {
+    result = await findMatches({ readOnly: true });
+  } else if (compute || stale) {
     const startedAt = Date.now();
     step({ label: 'Ranking startups against your profile' });
     result = await findMatches({ force: req.body?.force === true });
@@ -46,14 +50,15 @@ async function matches(req, res, compute) {
     result = await findMatches();
   }
   const saved = getSetting('claimed_companies', null);
-  if (!saved) setSetting('claimed_companies', result.matches.slice(0, 3).map((m) => m.id));
+  if (!saved && !dashboard) setSetting('claimed_companies', result.matches.slice(0, 3).map((m) => m.id));
   // Drop claims on companies a cold email cannot reach, so no email gets written for them.
-  else {
+  else if (saved && !dashboard) {
     const kept = saved.filter((id) => coldReachable(companyById(id)).ok);
     if (kept.length !== saved.length) setSetting('claimed_companies', kept);
   }
   const claims = claimed();
-  res.json({ ...result, ignoredCount: ignoredIds().size, matches: result.matches.map((m) => matchView(m, claims)).filter(Boolean) });
+  res.json({ ...result, researchSources: getKnowledge().sources?.length || 0,
+    ignoredCount: ignoredIds().size, matches: result.matches.map((m) => matchView(m, claims)).filter(Boolean) });
 }
 founders.get('/matches', wrap((req, res) => matches(req, res, false)));
 founders.post('/matches', wrap((req, res) => matches(req, res, true)));
@@ -87,8 +92,10 @@ founders.post('/drafts/:id/rewrite', wrap(async (req, res) => {
 founders.get('/companies', wrap((req, res) => {
   const status = ['startup', 'review', 'excluded'].includes(req.query.status) ? req.query.status : 'startup';
   const term = '%' + String(req.query.q || '').slice(0, 80) + '%';
+  const openings = recentCompanyJobs();
   const rows = q.all(`SELECT * FROM companies WHERE startup_status=? AND (name LIKE ? OR description LIKE ? OR sector LIKE ?)
-    ORDER BY (SELECT count(*) FROM jobs WHERE lower(employer)=lower(companies.name)) DESC, name LIMIT 200`, status, term, term, term);
+    ORDER BY name`, status, term, term, term)
+    .sort((a, b) => (openings.get(b.id)?.length || 0) - (openings.get(a.id)?.length || 0)).slice(0, 200);
   const counts = Object.fromEntries(q.all('SELECT startup_status s,count(*) n FROM companies GROUP BY 1').map((r) => [r.s, r.n]));
   res.json({ companies: rows.map(companyCard), counts });
 }));
@@ -98,6 +105,7 @@ founders.get('/companies/:id', wrap((req, res) => {
   if (!row) return res.status(404).json({ error: 'Company not found' });
   const evidence = J(row.startup_evidence, {});
   const shortlist = getSetting('shortlist', null)?.matches || [];
+  const openings = recentCompanyJobs().get(row.id) || [];
   res.json({
     ...companyCard(row), notes: userCompany(row.id).notes || '', reason: row.startup_reason,
     sources: (evidence.sources || []).slice(-6).reverse(),
@@ -106,8 +114,8 @@ founders.get('/companies/:id', wrap((req, res) => {
     contacts: q.all('SELECT * FROM my_contacts WHERE company_id=? ORDER BY do_not_contact, id', row.id).map(contactView),
     primaryContactId: primaryContact(row.id)?.id || null,
     draft: draftFor(row.id),
-    openings: q.all(`SELECT id,title,url,location,coalesce(published_at,first_seen_at) posted FROM jobs
-      WHERE lower(employer) IN (lower(?),?) ORDER BY posted DESC LIMIT 12`, row.name, normName(row.name)),
+    openingsCount: openings.length,
+    openings: openings.slice(0, 25),
     messages: q.all('SELECT * FROM outreach_messages WHERE user_id=me() AND company_id=? ORDER BY coalesce(sent_at,created_at) DESC', row.id),
   });
 }));

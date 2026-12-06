@@ -3,6 +3,7 @@ import { fetchText, fetchJson } from '../../core/http.js';
 import { stripHtml, clip, toIso } from '../../core/text.js';
 import { jobSources } from './jobs.js';
 import { fetchBengaluruBoard } from './bengaluru.js';
+import { fetchPublic } from '../../research/public-web.js';
 
 const xml = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@', textNodeName: '#text', processEntities: true, htmlEntities: true });
 const arr = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
@@ -89,8 +90,13 @@ const kinds = {
       summary: company.description || '', published_at: null, meta: { entity: { ...company, website: 'https://' + company.domain } } }));
   },
   bengaluru: fetchBengaluruBoard,
-  async rss(p) {
-    const { text } = await fetchText(p.url);
+  async rss(p, source) {
+    const { text } = source.created_by === 'user'
+      ? await fetchPublic(p.url, {
+        timeoutMs: 20000, maxBytes: 6_000_000, accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml',
+        contentType: /^(?:text\/|application\/(?:rss\+xml|atom\+xml|xml))/i,
+      })
+      : await fetchText(p.url);
     let items = parseFeed(text);
     if (p.mustMatch) {
       const re = new RegExp(p.mustMatch, 'i');
@@ -172,7 +178,7 @@ export const SOURCE_KINDS = Object.keys(kinds);
 export async function fetchSource(source) {
   const fn = kinds[source.kind];
   if (!fn) throw new Error(`Unknown source kind ${source.kind}`);
-  const items = await fn(source.params);
+  const items = await fn(source.params, source);
   return items.filter((i) => i.url && i.title);
 }
 

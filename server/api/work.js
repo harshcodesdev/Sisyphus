@@ -1,42 +1,36 @@
 // Jobs, tracking boards, mail and sources.
-import { splitHeadline, withoutHeadline } from '../discovery/headline.js';
+import { withoutHeadline } from '../discovery/headline.js';
 import express from 'express';
 import { q, J } from '../core/db.js';
-import { normName, sha1 } from '../core/text.js';
 import { logoUrl } from '../discovery/logos.js';
 import { scoreJob, scoringContext } from '../outreach/matching.js';
 import { readBoard, moveCard, saveContact, saveJob } from '../outreach/board.js';
 import { connectionStatus, authorizationUrl, finishAuthorization, profile as mailboxProfile, disconnectMailbox } from '../outreach/gmail.js';
 import { sendMessage, syncMailbox, recordManualSend } from '../outreach/mailbox.js';
-import { fetchSource } from '../discovery/sources/index.js';
-import { ingest, runSource, runAllNow, runningSources } from '../discovery/scheduler.js';
+import { addCustomSource, removeCustomSource } from '../discovery/custom-sources.js';
+import { runSource, runAllNow, runningSources } from '../discovery/scheduler.js';
 import { processDiscovery } from '../discovery/news.js';
 import { wrap } from './http.js';
+import { searchJobRows } from '../discovery/job-search.js';
+import { jobEmployerDirectory, RECENT_JOB_DAYS } from '../discovery/company-jobs.js';
 
 export const work = express.Router();
-
-// Domain lookup for employer names, so jobs and cards can show company logos.
-function domains() {
-  return new Map(q.all('SELECT norm_name,domain FROM companies WHERE domain IS NOT NULL').map((r) => [r.norm_name, r.domain]));
-}
 
 // ---- Jobs ----
 work.get('/jobs', wrap((req, res) => {
   const windows = { '1': 1, '7': 7, '30': 30 };
-  const days = windows[req.query.days] || 30;
-  const rows = q.all(`SELECT j.*,t.stage,s.name source FROM jobs j LEFT JOIN job_tracking t ON t.job_id=j.id AND t.user_id=me() LEFT JOIN sources s ON s.id=j.source_id
-    WHERE coalesce(j.published_at,j.first_seen_at)>=datetime('now',?) ORDER BY coalesce(j.published_at,j.first_seen_at) DESC LIMIT 3000`, `-${days} days`);
+  const days = Object.hasOwn(windows, req.query.days) ? windows[req.query.days] : RECENT_JOB_DAYS;
+  const rows = searchJobRows({ days, query: req.query.q });
   const ctx = scoringContext();
-  const lookup = domains();
   const jobs = rows.map((j) => {
     // Older hiring-thread rows still carry the whole "Company | Role | ..." line as their title.
-    const head = splitHeadline(j.title);
-    const company = j.employer || head.company || null;
+    const head = j.headline;
+    const company = j.company?.name || j.employer;
     const location = j.location || head.location || null;
-    const domain = lookup.get(normName(company || ''));
+    const domain = j.company?.domain;
     const details = J(j.details, {});
     return {
-      id: j.id, title: head.title, url: j.url, company, location, logo: logoUrl(domain),
+      id: j.id, title: head.title, url: j.url, company, companyId: j.company?.id || null, location, logo: logoUrl(domain),
       posted: j.published_at || j.first_seen_at, approximate: !j.published_at || details.approximate === true,
       remote: /remote/i.test(location || '') || /\bremote\b/i.test(j.title), source: j.source || j.source_id,
       employment: details.employment || head.type || null, pay: details.pay || head.pay || null,
@@ -50,8 +44,10 @@ work.get('/jobs', wrap((req, res) => {
 // ---- Tracking ----
 work.get('/tracking/:kind', wrap((req, res) => {
   const board = readBoard(req.params.kind);
-  const lookup = domains();
-  if (req.params.kind === 'jobs') for (const card of board.cards) card.logo = logoUrl(lookup.get(normName(card.subtitle || '')));
+  if (req.params.kind === 'jobs') {
+    const { resolveName } = jobEmployerDirectory();
+    for (const card of board.cards) card.logo = logoUrl(resolveName(card.subtitle)?.domain);
+  }
   else {
     for (const card of board.cards) {
       const company = q.get('SELECT domain FROM companies WHERE id=?', card.companyId);
@@ -138,7 +134,7 @@ work.patch('/sources', wrap((req, res) => {
   res.json({ ok: true });
 }));
 work.delete('/sources/:id', wrap((req, res) => {
-  q.run("DELETE FROM sources WHERE id=? AND created_by='user'", req.params.id);
+  removeCustomSource(req.params.id);
   res.json({ ok: true });
 }));
 work.post('/sources/:id/run', wrap(async (req, res) => {
@@ -147,24 +143,5 @@ work.post('/sources/:id/run', wrap(async (req, res) => {
   res.json(result);
 }));
 
-// Paste a careers page (Greenhouse, Lever, Ashby) or an RSS feed; the type is detected from the URL.
-function detect(raw) {
-  let url;
-  try { url = new URL(/^https?:\/\//i.test(raw) ? raw : 'https://' + raw); } catch { throw new Error('Enter a valid URL'); }
-  const slug = url.pathname.split('/').filter(Boolean)[0];
-  const ats = { 'boards.greenhouse.io': 'greenhouse', 'job-boards.greenhouse.io': 'greenhouse', 'jobs.lever.co': 'lever', 'jobs.ashbyhq.com': 'ashby' }[url.hostname];
-  if (ats && slug) return { kind: 'ats', group: 'boards', scope: 'jobs', params: { provider: ats, board: slug, company: slug, boardUrl: url.origin + '/' + slug } };
-  return { kind: 'rss', group: 'feeds', scope: 'jobs', params: { url: url.href } };
-}
-work.post('/sources', wrap(async (req, res) => {
-  const source = detect(String(req.body.url || '').trim());
-  if (req.body.name) source.params.company = String(req.body.name).slice(0, 80);
-  const id = 'user-' + sha1(JSON.stringify(source.params)).slice(0, 12);
-  if (q.get('SELECT id FROM sources WHERE id=?', id)) throw new Error('This source is already added.');
-  const items = await fetchSource({ id, ...source });
-  const name = req.body.name || (source.kind === 'ats' ? source.params.board + ' careers' : new URL(source.params.url).hostname);
-  q.run("INSERT INTO sources(id,name,kind,scope,category,params,cadence_min,created_by) VALUES(?,?,?,?,?,?,60,'user')",
-    id, String(name).slice(0, 80), source.kind, source.scope, source.group, JSON.stringify(source.params));
-  res.json({ fresh: ingest({ id, ...source }, items), found: items.length });
-}));
+work.post('/sources', wrap(async (req, res) => res.json(await addCustomSource(req.body || {}))));
 work.post('/scan', wrap((req, res) => { runAllNow(); res.json({ ok: true }); }));

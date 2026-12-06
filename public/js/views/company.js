@@ -39,8 +39,9 @@ export async function companySheet(id, onClose) {
       <div class="sheet-body ${quiet ? '' : 'stagger'}">
         ${c.description ? `<p class="lead" style="--i:0">${esc(c.description)}</p>` : ''}
         ${c.match ? `<section class="sheet-section fit" style="--i:1"><h3>${icon('sparkle')}Why you fit</h3><p>${esc(c.match.reason)}</p>${c.match.details ? `<p class="muted">${esc(c.match.details)}</p>` : ''}</section>` : ''}
-        <section class="sheet-section" style="--i:2"><h3>${icon('briefcase')}Open roles${c.openings.length ? ` <span class="count">${c.openings.length}</span>` : ''}</h3>
-          ${c.openings.length ? `<ul class="openings">${c.openings.map((o) => `<li>${external(o.url, o.title)}<span class="faint small">${esc([o.location, ago(o.posted)].filter(Boolean).join(' · '))}</span></li>`).join('')}</ul>` : '<p class="muted small">No openings collected for this company yet.</p>'}</section>
+        <section class="sheet-section" style="--i:2"><h3>${icon('briefcase')}Recent open roles${c.openingsCount ? ` <span class="count">${c.openingsCount}</span>` : ''}</h3>
+          ${c.openings.length ? `<ul class="openings">${c.openings.map((o) => `<li>${external(o.url, o.title)}<span class="faint small">${esc([o.location, ago(o.posted)].filter(Boolean).join(' · '))}</span></li>`).join('')}</ul>` : '<p class="muted small">No openings collected in the last 30 days.</p>'}
+          ${c.openingsCount > c.openings.length ? `<p class="muted small">Showing the ${c.openings.length} most recent openings.</p>` : ''}</section>
         <section class="sheet-section" style="--i:3"><h3>${icon('user')}People${c.contacts.length > 1 ? ` <span class="count">${c.contacts.length}</span>` : ''}</h3>
           ${c.contacts.length ? `<div class="people">${c.contacts.map(personView).join('')}</div>` : '<p class="muted small">No founder found yet. Add one below, or refresh matches to look them up.</p>'}
           <details class="add-person"><summary>${icon('plus')}Add a person</summary><form class="grid-form"><input class="input" name="name" placeholder="Name" required>

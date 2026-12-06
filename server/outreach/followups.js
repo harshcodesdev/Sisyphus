@@ -39,7 +39,7 @@ export function followupThreads({ now = Date.now() } = {}) {
     const step = sent.length;
     if (step > GAP_DAYS.length || first.do_not_contact) continue;
     if (q.get('SELECT 1 FROM followups WHERE user_id=me() AND company_id=? AND contact_id=? AND stopped=1', first.company_id, first.contact_id)) continue;
-    if (q.get("SELECT 1 FROM contact_tracking WHERE user_id=me() AND contact_id=? AND stage='Closed'", first.contact_id)) continue;
+    if (q.get("SELECT 1 FROM contact_tracking WHERE user_id=me() AND contact_id=? AND channel='Email' AND stage='Closed'", first.contact_id)) continue;
     const lastAt = Date.parse(last.sent_at || last.created_at);
     const dueAt = lastAt + GAP_DAYS[step - 1] * DAY;
     const gmail = [...sent].reverse().find((m) => m.gmail_thread_id && m.rfc_message_id);

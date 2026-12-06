@@ -84,13 +84,13 @@ export async function jobsView({ root, isCurrent }) {
   // Controls work while the first page loads; draw waits for data.
   let data = null;
   let limit = PAGE;
+  let request = 0;
+  let searchTimer;
   const list = root.querySelector('#jobList');
   const search = root.querySelector('#jobSearch');
 
   function filtered() {
-    const term = prefs.q.trim().toLowerCase();
-    return data.jobs.filter((j) => (!prefs.remote || j.remote) && (!prefs.saved || j.stage)
-      && (!term || [j.title, j.company, j.location, j.summary].join(' ').toLowerCase().includes(term)))
+    return data.jobs.filter((j) => (!prefs.remote || j.remote) && (!prefs.saved || j.stage))
       .sort((a, b) => (prefs.sort === 'match' ? b.score - a.score : 0) || Date.parse(b.posted) - Date.parse(a.posted));
   }
   const filtering = () => prefs.q.trim() || prefs.remote || prefs.saved;
@@ -100,7 +100,7 @@ export async function jobsView({ root, isCurrent }) {
     const jobs = filtered();
     if (!jobs.length) {
       list.innerHTML = filtering()
-        ? `<div class="card empty enter">${icon('search')}<h3>No openings match</h3><p>${prefs.saved ? 'Nothing saved in this window yet.' : 'Try another search, a wider window or fewer filters.'}</p><button class="btn" data-clear>Clear filters</button></div>`
+        ? `<div class="card empty enter">${icon('search')}<h3>No openings match</h3><p>${prefs.saved ? 'Nothing saved in this window yet.' : 'Try another search, a wider window or fewer filters.'}</p><div class="row-gap center">${prefs.days !== '30' ? '<button class="btn" data-widen>Search 30 days</button>' : ''}<button class="btn" data-clear>Clear filters</button></div></div>`
         : `<div class="card empty enter">${icon('briefcase')}<h3>No openings ${prefs.days === '30' ? 'yet' : 'in this window'}</h3><p>${prefs.days === '30' ? 'Sources are collecting openings now. They appear here live.' : 'Try a wider window. Sources keep collecting in the background.'}</p>
           ${prefs.days === '30' ? `<a class="btn" href="#sources">${icon('sources')}Sources</a>` : '<button class="btn" data-widen>Show 30 days</button>'}</div>`;
       return;
@@ -115,13 +115,16 @@ export async function jobsView({ root, isCurrent }) {
       ${jobs.length > limit ? `<div class="center"><button class="btn" data-more-jobs>Show ${Math.min(PAGE, jobs.length - limit)} more</button></div>` : ''}`;
   }
   async function reload() {
-    const days = prefs.days;
+    clearTimeout(searchTimer);
+    const ticket = ++request;
+    const { days, q } = prefs;
     if (data) list.classList.add('loading');
     try {
-      const next = await get('/jobs?days=' + days);
-      if (!isCurrent() || days !== prefs.days) return;
+      const next = await get('/jobs?' + new URLSearchParams({ days, q: q.trim() }));
+      if (!isCurrent() || ticket !== request || days !== prefs.days || q !== prefs.q) return;
       data = next; limit = PAGE; draw();
-    } catch (error) { fail(error); } finally { list.classList.remove('loading'); }
+    } catch (error) { if (isCurrent() && ticket === request) fail(error); }
+    finally { if (ticket === request) list.classList.remove('loading'); }
   }
 
   bindSegmented(root.querySelector('[data-segmented=days]'), (v) => { prefs.days = v; reload(); });
@@ -143,13 +146,17 @@ export async function jobsView({ root, isCurrent }) {
       Object.assign(prefs, { q: '', remote: false, saved: false });
       search.value = '';
       for (const chip of root.querySelectorAll('[data-toggle]')) chip.setAttribute('aria-pressed', 'false');
-      draw();
+      await reload();
     }
     if (e.target.closest('[data-widen]')) root.querySelector('[data-segmented=days] [data-value="30"]').click();
   });
   reload();
-  let t;
-  search.oninput = () => { clearTimeout(t); t = setTimeout(() => { prefs.q = search.value; limit = PAGE; draw(); }, 120); };
+  search.oninput = () => {
+    clearTimeout(searchTimer);
+    prefs.q = search.value;
+    if (data) list.classList.add('loading');
+    searchTimer = setTimeout(reload, 180);
+  };
   bindSegmented(root.querySelector('[data-segmented=sort]'), (v) => { prefs.sort = v; draw(); });
   for (const chip of root.querySelectorAll('[data-toggle]')) chip.onclick = () => {
     prefs[chip.dataset.toggle] = !prefs[chip.dataset.toggle];
@@ -171,7 +178,7 @@ export async function jobsView({ root, isCurrent }) {
     if (!isCurrent()) { stopLive(); return; }
     if (e.fresh > 0) { fresh += e.fresh; pill.querySelector('span').textContent = `${plural(fresh, 'new opening')} · Show`; pill.hidden = false; pill.classList.remove('leaving'); }
   });
-  stopLive = () => { offLive(); document.removeEventListener('keydown', onKey); };
+  stopLive = () => { clearTimeout(searchTimer); offLive(); document.removeEventListener('keydown', onKey); };
   pill.onclick = async () => {
     pill.classList.add('leaving');
     pill.addEventListener('animationend', () => { pill.hidden = true; }, { once: true });

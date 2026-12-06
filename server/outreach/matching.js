@@ -1,12 +1,13 @@
 // Founder matches. Local scoring narrows hundreds of companies and openings to a short list
 // at no cost; one cached model call then picks the best fits and explains each one.
 import { q, J, getSetting, setSetting } from '../core/db.js';
-import { normName } from '../core/text.js';
 import { getConfig } from '../core/config.js';
 import { runTask, aiStatus } from '../ai/openrouter.js';
 import { profileContext, getKnowledge } from '../research/index.js';
 import { coldReachable, COLD_RULES } from '../discovery/startups.js';
 import { getPreferences, preferencesKey, companyFits } from '../core/preferences.js';
+import { jobEmployerDirectory, RECENT_JOB_DAYS } from '../discovery/company-jobs.js';
+import { splitHeadline } from '../discovery/headline.js';
 
 // Startups the user chose to ignore never come back in matches.
 export const ignoredIds = () => new Set(getSetting('ignored_companies', []));
@@ -76,13 +77,15 @@ export function scoringContext() {
 // Companies with a live opening that fits, best first. No model involved.
 export function localCandidates(limit = 14) {
   const ctx = scoringContext();
-  const jobs = q.all(`SELECT id,title,employer,location,url,description,published_at,first_seen_at FROM jobs
-    WHERE employer IS NOT NULL AND coalesce(published_at,first_seen_at)>=date('now','-45 days')`);
+  const { resolveJob } = jobEmployerDirectory();
+  const jobs = q.all(`SELECT id,title,employer,source_id,location,url,description,published_at,first_seen_at FROM jobs
+    WHERE julianday(coalesce(published_at,first_seen_at))>=julianday('now',?)`, `-${RECENT_JOB_DAYS} days`);
   const best = new Map();
   for (const job of jobs) {
     const score = scoreJob(job, ctx);
     if (score <= 0) continue;
-    const key = normName(job.employer);
+    const key = resolveJob({ ...job, employer: job.employer || splitHeadline(job.title).company })?.id;
+    if (!key) continue;
     const current = best.get(key);
     if (!current || score > current.score) best.set(key, { score, job, openings: (current?.openings || 0) + 1 });
     else current.openings++;
@@ -92,7 +95,7 @@ export function localCandidates(limit = 14) {
   const prefs = getPreferences();
   const ignored = ignoredIds();
   const ranked = companies.filter((company) => !ignored.has(company.id) && companyFits(J(company.startup_evidence, {}), prefs)).map((company) => {
-    const hit = best.get(company.norm_name) || best.get(normName(company.name));
+    const hit = best.get(company.id);
     const text = [company.description, company.sector].join(' ').toLowerCase();
     let score = hit ? hit.score + 6 : 0;
     for (const s of ctx.skills) if (s.length > 2 && text.includes(s.toLowerCase())) score += 1;
@@ -118,9 +121,10 @@ export function shortlistStale(saved = getSetting('shortlist', null)) {
   return !saved || saved.profileKey !== (getKnowledge().inputKey || 'none') || saved.rules !== COLD_RULES || (saved.prefsKey && saved.prefsKey !== preferencesKey());
 }
 
-export async function findMatches({ force = false } = {}) {
+export async function findMatches({ force = false, readOnly = false } = {}) {
   const profileKey = getKnowledge().inputKey || 'none';
   const saved = getSetting('shortlist', null);
+  if (readOnly && saved) return { ...saved, matches: hydrate(saved.matches) };
   if (!force && !shortlistStale(saved) && saved.matches.length && (saved.personalized || !aiStatus().configured || !getKnowledge().brief)) {
     return { ...saved, matches: hydrate(saved.matches) };
   }
@@ -133,6 +137,7 @@ export async function findMatches({ force = false } = {}) {
     details: '',
   }));
   let result = { matches: fallback, personalized: false, note: null };
+  if (readOnly) return { ...result, matches: hydrate(fallback) };
   if (aiStatus().configured && getKnowledge().brief) {
     try {
       const ranked = await runTask({

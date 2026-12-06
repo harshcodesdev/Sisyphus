@@ -16,7 +16,8 @@ function cardHtml(kind, c, stages) {
   return `<article class="kcard" draggable="true" data-key="${esc(cardKey(c))}">
     <div class="kcard-top">${logo({ name: c.subtitle || c.title, logo: c.logo }, 'sm')}<span class="kcard-company">${esc(c.subtitle || '')}</span>
       ${c.channel && c.channel !== 'Email' ? `<span class="badge outline">${icon('linkedin')}DM</span>` : ''}</div>
-    <a class="kcard-title" href="${esc(href)}" draggable="false" ${kind === 'jobs' ? 'target="_blank" rel="noopener noreferrer"' : ''}>${esc(c.title)}</a>
+    ${kind === 'jobs' && !c.url ? `<span class="kcard-title">${esc(c.title)}</span>` : `<a class="kcard-title" href="${esc(href)}" draggable="false" ${kind === 'jobs' ? 'target="_blank" rel="noopener noreferrer"' : ''}>${esc(c.title)}</a>`}
+    ${c.location ? `<span class="small muted">${esc(c.location)}</span>` : ''}
     <div class="kcard-foot"><span>${icon('clock')}${esc(ago(c.updatedAt))}</span>
       <label class="kcard-move" title="Move to stage"><span>${esc(c.stage)}</span>${icon('down')}<select aria-label="Move ${esc(c.title)} to stage">${stages.map((s) => `<option ${s === c.stage ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label></div>
   </article>`;

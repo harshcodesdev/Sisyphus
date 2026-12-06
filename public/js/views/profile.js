@@ -48,7 +48,7 @@ function identityHtml(c, k, me) {
   </header>`;
 }
 
-export async function profileView({ root, isCurrent }) {
+export async function profileView({ root, isCurrent, id }) {
   stopLive?.();
   await swap(root, `<div class="page narrow"><div class="card skeleton" style="height:140px"></div><div class="card skeleton" style="height:320px;margin-top:20px"></div></div>`);
   let [p, me, prefs] = await Promise.all([get('/profile'), refreshMe(), get('/preferences')]);
@@ -230,4 +230,8 @@ export async function profileView({ root, isCurrent }) {
       } catch (error) { fail(error); }
     }, 'Deleting');
   };
+  if (id === 'delete-account') {
+    history.replaceState(history.state, '', '#profile');
+    $('[data-delete]').click();
+  }
 }

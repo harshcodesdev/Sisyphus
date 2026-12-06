@@ -10,6 +10,19 @@ const { findMatches } = await import('../server/outreach/matching.js');
 const { writeDrafts, saveDraft, draftFor } = await import('../server/outreach/drafts.js');
 test.after(() => db.close());
 
+test('opening the Founders dashboard reuses a stale shortlist without a model request', async (t) => {
+  const { withAccount } = await import('../server/core/context.js');
+  const id = Number(q.run("INSERT INTO companies(name,norm_name,startup_status) VALUES('Dashboard Fixture','dashboardfixture','review')").lastInsertRowid);
+  t.mock.method(globalThis, 'fetch', () => assert.fail('Dashboard reads must not make a network request'));
+  await withAccount({ account: { id: 'dashboard-user' } }, async () => {
+    setSetting('shortlist', { matches: [{ id, reason: 'Saved reason' }], rules: -1, personalized: true });
+    const result = await findMatches({ readOnly: true });
+    assert.equal(result.matches[0].reason, 'Saved reason');
+    assert.equal(result.personalized, true);
+  });
+  q.run('DELETE FROM companies WHERE id=?', id);
+});
+
 const reply = (content, extra = {}) => Response.json({ choices: [{ message: { content: JSON.stringify(content), ...extra } }], usage: { cost: 0.001 } });
 
 test('identical tasks are paid for once, share one in-flight call and respect the budget', async (t) => {

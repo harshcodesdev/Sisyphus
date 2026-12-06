@@ -8,6 +8,7 @@ import { accountUsage } from '../ai/openrouter.js';
 import { runAgent, getThread, clearThread, agentContext, agentBusy, findBatch, saveBatch, chatHistory, openChat, deleteChat } from '../agent/chat.js';
 import { sendMessage } from '../outreach/mailbox.js';
 import { setClaimed } from '../outreach/drafts.js';
+import { isMailReviewAction } from '../agent/mail-review.js';
 import { wrap } from './http.js';
 
 export const agent = express.Router();
@@ -40,7 +41,7 @@ agent.post('/agent/chat', async (req, res) => {
   if (!message) return res.status(400).json({ error: 'Type a message first.' });
   if (agentBusy()) return res.status(409).json({ error: 'The agent is still working on your last message.' });
   const usage = accountUsage();
-  if (usage && usage.left <= 0) return res.status(429).json({ error: `This account has used its ${usage.limit} AI calls for today. It resets at midnight UTC.` });
+  if (!isMailReviewAction(message) && usage && usage.left <= 0) return res.status(429).json({ error: `This account has used its ${usage.limit} AI calls for today. It resets at midnight UTC.` });
   const emit = stream(res);
   try { await runAgent(message, emit); }
   catch (error) { emit({ type: 'error', message: error.message }); emit({ type: 'done' }); }
