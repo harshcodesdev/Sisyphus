@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 470" width="1200" height="470" role="img" aria-label="The Sisyphus pipeline in six stages: collect, research, match, find the founder, write, and you send. About five model calls in total, all cached.">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#21604f"/></marker>
+    <filter id="sh" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#0f2a21" flood-opacity="0.10"/></filter>
+  </defs>
+  <style>
+    .t{font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif}
+    .h{font-family:Georgia,'Times New Roman',serif}
+    .card{fill:#fff;stroke:#e3e9e5}
+    .n{font-size:13px;font-weight:700;fill:#21604f;letter-spacing:1px}
+    .ti{font-size:21px;fill:#111614}
+    .b{font-size:13.5px;fill:#5f6b67}
+    .chip{font-size:12px;font-weight:700}
+  </style>
+  <rect width="1200" height="470" rx="28" fill="#f7f9f6"/>
+  <text x="48" y="58" class="h" font-size="30" fill="#111614">How Sisyphus gets you in front of a founder</text>
+  <text x="48" y="86" class="t" font-size="15" fill="#5f6b67">Six stages. The heavy lifting is local and free; the agent spends about five model calls, and every answer is cached.</text>
+
+  <g class="t">
+    <!-- 1 collect -->
+    <g transform="translate(48 120)" filter="url(#sh)">
+      <rect class="card" width="168" height="250" rx="18"/>
+      <text x="18" y="32" class="n">01  COLLECT</text>
+      <text x="18" y="64" class="h ti">Scrape</text>
+      <text x="18" y="88" class="b">39 sources: career</text>
+      <text x="18" y="106" class="b">boards, YC, HN</text>
+      <text x="18" y="124" class="b">hiring, directories.</text>
+      <text x="18" y="148" class="b">Deduped, screened</text>
+      <text x="18" y="166" class="b">for stage and size.</text>
+      <rect x="18" y="206" width="132" height="26" rx="13" fill="#e7f5ec"/>
+      <text x="84" y="223" class="chip" fill="#1b7f4a" text-anchor="middle">0 calls · always on</text>
+    </g>
+    <!-- 2 research -->
+    <g transform="translate(236 120)" filter="url(#sh)">
+      <rect class="card" width="168" height="250" rx="18"/>
+      <text x="18" y="32" class="n">02  RESEARCH</text>
+      <text x="18" y="64" class="h ti">Know you</text>
+      <text x="18" y="88" class="b">Web search, GitHub,</text>
+      <text x="18" y="106" class="b">your site and PDF</text>
+      <text x="18" y="124" class="b">become a knowledge</text>
+      <text x="18" y="142" class="b">base. Every claim</text>
+      <text x="18" y="160" class="b">cites its source.</text>
+      <rect x="18" y="206" width="132" height="26" rx="13" fill="#e9f1fb"/>
+      <text x="84" y="223" class="chip" fill="#2f6fb5" text-anchor="middle">2 calls · once</text>
+    </g>
+    <!-- 3 match -->
+    <g transform="translate(424 120)" filter="url(#sh)">
+      <rect class="card" width="168" height="250" rx="18"/>
+      <text x="18" y="32" class="n">03  MATCH</text>
+      <text x="18" y="64" class="h ti">Pick founders</text>
+      <text x="18" y="88" class="b">Local score narrows</text>
+      <text x="18" y="106" class="b">thousands to a pool;</text>
+      <text x="18" y="124" class="b">one call ranks it</text>
+      <text x="18" y="142" class="b">and writes a reason</text>
+      <text x="18" y="160" class="b">for each match.</text>
+      <rect x="18" y="206" width="132" height="26" rx="13" fill="#e9f1fb"/>
+      <text x="84" y="223" class="chip" fill="#2f6fb5" text-anchor="middle">1 call · per refresh</text>
+    </g>
+    <!-- 4 founders -->
+    <g transform="translate(612 120)" filter="url(#sh)">
+      <rect class="card" width="168" height="250" rx="18"/>
+      <text x="18" y="32" class="n">04  FIND</text>
+      <text x="18" y="64" class="h ti">The founder</text>
+      <text x="18" y="88" class="b">One search names</text>
+      <text x="18" y="106" class="b">the founder; the</text>
+      <text x="18" y="124" class="b">email finder works</text>
+      <text x="18" y="142" class="b">out the address and</text>
+      <text x="18" y="160" class="b">how sure it is.</text>
+      <rect x="18" y="206" width="132" height="26" rx="13" fill="#e9f1fb"/>
+      <text x="84" y="223" class="chip" fill="#2f6fb5" text-anchor="middle">1 call · per batch</text>
+    </g>
+    <!-- 5 write -->
+    <g transform="translate(800 120)" filter="url(#sh)">
+      <rect class="card" width="168" height="250" rx="18"/>
+      <text x="18" y="32" class="n">05  WRITE</text>
+      <text x="18" y="64" class="h ti">Cold email</text>
+      <text x="18" y="88" class="b">70 to 100 words:</text>
+      <text x="18" y="106" class="b">why them, one proof</text>
+      <text x="18" y="124" class="b">with a number, a</text>
+      <text x="18" y="142" class="b">link, a small ask.</text>
+      <text x="18" y="160" class="b">Then follow-ups.</text>
+      <rect x="18" y="206" width="132" height="26" rx="13" fill="#e9f1fb"/>
+      <text x="84" y="223" class="chip" fill="#2f6fb5" text-anchor="middle">1 call · all drafts</text>
+    </g>
+    <!-- 6 send -->
+    <g transform="translate(988 120)" filter="url(#sh)">
+      <rect width="164" height="250" rx="18" fill="#194c3e"/>
+      <text x="18" y="32" class="n" fill="#dce7ab" style="fill:#dce7ab">06  YOU</text>
+      <text x="18" y="64" class="h ti" style="fill:#f3f7e8">Send &amp; track</text>
+      <text x="18" y="88" class="b" style="fill:#c9d6cf">Slide to send from</text>
+      <text x="18" y="106" class="b" style="fill:#c9d6cf">Gmail, or copy and</text>
+      <text x="18" y="124" class="b" style="fill:#c9d6cf">mark sent. Replies</text>
+      <text x="18" y="142" class="b" style="fill:#c9d6cf">move the tracker</text>
+      <text x="18" y="160" class="b" style="fill:#c9d6cf">on their own.</text>
+      <rect x="18" y="206" width="128" height="26" rx="13" fill="#dce7ab"/>
+      <text x="82" y="223" class="chip" fill="#123a2f" text-anchor="middle">Only on your click</text>
+    </g>
+    <g stroke="#21604f" stroke-width="2" marker-end="url(#arr)">
+      <path d="M218 245H232"/><path d="M406 245H420"/><path d="M594 245H608"/><path d="M782 245H796"/><path d="M970 245H984"/>
+    </g>
+  </g>
+
+  <g class="t" transform="translate(48 398)">
+    <rect width="1104" height="46" rx="14" fill="#fff" stroke="#e3e9e5"/>
+    <circle cx="26" cy="23" r="6" fill="#194c3e"/>
+    <text x="44" y="28" font-size="14.5" fill="#2c3532"><tspan font-weight="700">Agent chat on top:</tspan> ask "email 10 voice AI founders" or "I can join in 30 days" and the agent runs the same stages with live tool calls. It prepares sends; it never sends.</text>
+  </g>
+</svg>

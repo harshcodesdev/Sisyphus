@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" width="1200" height="720" role="img" aria-label="Anatomy of a Sisyphus cold email: why them, one proof with a number, a second proof, a link, and a small ask, in 70 to 100 words. Below, the follow-up timeline: day 3, day 8 and day 15, stopping when the founder replies.">
+  <defs>
+    <filter id="sh" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#0f2a21" flood-opacity="0.13"/></filter>
+  </defs>
+  <style>
+    .t{font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif}
+    .h{font-family:Georgia,'Times New Roman',serif}
+    .lab{font-size:12px;font-weight:700;letter-spacing:1px}
+    .mail{font-size:15.5px;fill:#2c3532}
+    .note{font-size:13.5px;fill:#5f6b67}
+    .nk{font-size:14.5px;font-weight:700;fill:#111614}
+  </style>
+  <rect width="1200" height="720" rx="28" fill="#f7f9f6"/>
+  <text x="48" y="58" class="h" font-size="30" fill="#111614">The cold email: short, specific, impossible to mistake for a template</text>
+  <text x="48" y="86" class="t" font-size="15" fill="#5f6b67">Every draft follows five lines built from your cited knowledge base. Break a rule and the agent revises it once before you ever see it.</text>
+
+  <g class="t">
+    <!-- email window -->
+    <g transform="translate(48 116)" filter="url(#sh)">
+      <rect width="640" height="384" rx="18" fill="#fff" stroke="#e3e9e5"/>
+      <path d="M0 18a18 18 0 0 1 18-18h604a18 18 0 0 1 18 18v26H0z" fill="#f1f4f0"/>
+      <circle cx="22" cy="22" r="5" fill="#e5b3ac"/><circle cx="40" cy="22" r="5" fill="#ecd9a6"/><circle cx="58" cy="22" r="5" fill="#b8d8c2"/>
+      <text x="320" y="27" text-anchor="middle" font-size="12.5" fill="#8b9692">New message · from your Gmail</text>
+      <text x="24" y="74" font-size="13.5" fill="#8b9692">To</text><text x="70" y="74" font-size="14" fill="#2c3532">priya@lumenvoice.example</text>
+      <rect x="276" y="60" width="78" height="20" rx="10" fill="#e7f5ec"/><text x="315" y="74" text-anchor="middle" font-size="11" font-weight="700" fill="#1b7f4a">Verified</text>
+      <line x1="24" x2="616" y1="90" y2="90" stroke="#eef2ef"/>
+      <text x="24" y="114" font-size="13.5" fill="#8b9692">Subject</text><text x="84" y="114" font-size="15" font-weight="700" fill="#111614">Realtime voice, shipped</text>
+      <line x1="24" x2="616" y1="130" y2="130" stroke="#eef2ef"/>
+
+      <text x="24" y="160" class="mail">Hi Priya,</text>
+      <rect x="18" y="172" width="604" height="44" rx="8" fill="#e9f1fb" fill-opacity="0.7"/>
+      <text x="26" y="190" class="mail">Lumen's move into Hindi voice agents means latency is the</text>
+      <text x="26" y="209" class="mail">whole product.</text>
+      <rect x="18" y="220" width="604" height="44" rx="8" fill="#e7f5ec" fill-opacity="0.8"/>
+      <text x="26" y="238" class="mail">I built a WebSocket audio pipeline that cut round trips from</text>
+      <text x="26" y="257" class="mail">900 ms to 240 ms for 12k daily users.</text>
+      <rect x="18" y="268" width="604" height="26" rx="8" fill="#f1f4f0"/>
+      <text x="26" y="286" class="mail">I also maintain an open-source VAD library with 1.1k stars.</text>
+      <rect x="18" y="298" width="604" height="26" rx="8" fill="#fbf1d6" fill-opacity="0.8"/>
+      <text x="26" y="316" class="mail">Demo: asha.example/voice</text>
+      <rect x="18" y="328" width="604" height="26" rx="8" fill="#fdeeec" fill-opacity="0.75"/>
+      <text x="26" y="346" class="mail">Open to 15 minutes next week about the backend role?</text>
+      <text x="24" y="374" class="mail">Asha</text>
+    </g>
+
+    <!-- annotations -->
+    <g transform="translate(724 116)">
+      <text x="0" y="12" class="lab" fill="#21604f">THE FIVE LINES</text>
+      <g transform="translate(0 32)">
+        <rect width="10" height="44" rx="5" fill="#2f6fb5"/>
+        <text x="24" y="16" class="nk">1 · Why them</text>
+        <text x="24" y="36" class="note">Their opening or a real problem their product faces.</text>
+      </g>
+      <g transform="translate(0 90)">
+        <rect width="10" height="44" rx="5" fill="#1b7f4a"/>
+        <text x="24" y="16" class="nk">2 · Your most relevant proof, with a number</text>
+        <text x="24" y="36" class="note">Taken from your knowledge base, never invented.</text>
+      </g>
+      <g transform="translate(0 148)">
+        <rect width="10" height="44" rx="5" fill="#8b9692"/>
+        <text x="24" y="16" class="nk">3 · An optional second proof</text>
+        <text x="24" y="36" class="note">Only when it adds something the first did not.</text>
+      </g>
+      <g transform="translate(0 206)">
+        <rect width="10" height="44" rx="5" fill="#b98410"/>
+        <text x="24" y="16" class="nk">4 · One link</text>
+        <text x="24" y="36" class="note">The single page that proves line 2.</text>
+      </g>
+      <g transform="translate(0 264)">
+        <rect width="10" height="44" rx="5" fill="#b42318"/>
+        <text x="24" y="16" class="nk">5 · A small ask, then your first name</text>
+        <text x="24" y="36" class="note">Easy to say yes to. No "perfect fit", no "hope you're well".</text>
+      </g>
+      <g font-size="12.5" font-weight="700" transform="translate(0 334)">
+        <rect width="112" height="28" rx="14" fill="#194c3e"/><text x="56" y="19" text-anchor="middle" fill="#f3f7e8">70 to 100 words</text>
+        <rect x="120" width="132" height="28" rx="14" fill="#194c3e"/><text x="186" y="19" text-anchor="middle" fill="#f3f7e8">2 to 4 word subject</text>
+        <rect x="260" width="166" height="28" rx="14" fill="#194c3e"/><text x="343" y="19" text-anchor="middle" fill="#f3f7e8">No dashes, no markdown</text>
+      </g>
+    </g>
+
+    <!-- follow-up timeline -->
+    <g transform="translate(48 530)">
+      <rect width="1104" height="160" rx="18" fill="#fff" stroke="#e3e9e5"/>
+      <text x="24" y="34" class="lab" fill="#21604f">NO REPLY? UP TO THREE FOLLOW-UPS, IN THE SAME GMAIL THREAD</text>
+      <line x1="60" x2="1000" y1="82" y2="82" stroke="#cfdcd4" stroke-width="3"/>
+      <g>
+        <circle cx="60" cy="82" r="12" fill="#194c3e"/>
+        <text x="60" y="118" text-anchor="middle" class="nk">Day 0</text>
+        <text x="60" y="138" text-anchor="middle" class="note">First email</text>
+      </g>
+      <g>
+        <circle cx="330" cy="82" r="12" fill="#21604f"/>
+        <text x="330" y="118" text-anchor="middle" class="nk">Day 3</text>
+        <text x="330" y="138" text-anchor="middle" class="note">A different project</text>
+      </g>
+      <g>
+        <circle cx="620" cy="82" r="12" fill="#4f8f75"/>
+        <text x="620" y="118" text-anchor="middle" class="nk">Day 8</text>
+        <text x="620" y="138" text-anchor="middle" class="note">An idea for their product</text>
+      </g>
+      <g>
+        <circle cx="900" cy="82" r="12" fill="#9cc2ad"/>
+        <text x="900" y="118" text-anchor="middle" class="nk">Day 15</text>
+        <text x="900" y="138" text-anchor="middle" class="note">A polite close</text>
+      </g>
+      <g transform="translate(960 56)">
+        <rect width="124" height="52" rx="14" fill="#dce7ab"/>
+        <text x="62" y="23" text-anchor="middle" font-size="13" font-weight="700" fill="#123a2f">They reply?</text>
+        <text x="62" y="41" text-anchor="middle" font-size="12.5" fill="#123a2f">Sequence stops</text>
+      </g>
+    </g>
+  </g>
+</svg>

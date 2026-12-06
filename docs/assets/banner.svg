@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-label="Sisyphus. Skip the job boards. Write to the founder.">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1d4b3e"/>
+      <stop offset="1" stop-color="#0c241d"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.78" cy="0.2" r="0.6">
+      <stop offset="0" stop-color="#dce7ab" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#dce7ab" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#e3e9df" stroke-opacity="0.06" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2a6655"/>
+      <stop offset="1" stop-color="#143a2f"/>
+    </linearGradient>
+    <mask id="a"><rect x="28" y="28" width="72" height="34" fill="#fff"/><circle cx="100" cy="62" r="34" fill="#000"/></mask>
+    <mask id="b"><rect x="28" y="66" width="72" height="34" fill="#fff"/><circle cx="28" cy="66" r="34" fill="#000"/></mask>
+  </defs>
+  <rect width="1200" height="360" rx="28" fill="url(#bg)"/>
+  <rect width="1200" height="360" rx="28" fill="url(#grid)"/>
+  <rect width="1200" height="360" rx="28" fill="url(#glow)"/>
+
+  <!-- construction circles behind the mark -->
+  <g fill="none" stroke="#dce7ab" stroke-opacity="0.16" stroke-width="1.2">
+    <circle cx="166" cy="180" r="118"/>
+    <circle cx="166" cy="180" r="84" stroke-dasharray="4 6"/>
+    <path d="M30 180H302M166 44V316"/>
+  </g>
+  <g transform="translate(102 116)">
+    <rect width="128" height="128" rx="28" fill="url(#tile)" stroke="#dce7ab" stroke-opacity="0.35"/>
+    <g fill="#e3e9df"><rect x="28" y="28" width="72" height="34" mask="url(#a)"/><rect x="28" y="66" width="72" height="34" mask="url(#b)"/></g>
+  </g>
+
+  <text x="340" y="160" font-family="Georgia, 'Times New Roman', serif" font-size="78" fill="#f3f7e8" letter-spacing="-1">Sisyphus</text>
+  <text x="344" y="208" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="26" fill="#dce7ab">Skip the job boards. Write to the founder.</text>
+  <text x="344" y="244" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" fill="#c9d6cf">A self-hosted agent that scrapes hiring startups, matches you to founders and writes the cold email.</text>
+
+  <g font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600">
+    <g transform="translate(344 274)">
+      <rect width="176" height="38" rx="19" fill="#f3f7e8" fill-opacity="0.08" stroke="#dce7ab" stroke-opacity="0.35"/>
+      <circle cx="22" cy="19" r="5" fill="#9fe0b4"/>
+      <text x="36" y="24" fill="#f3f7e8">Scrapes startups</text>
+    </g>
+    <g transform="translate(532 274)">
+      <rect width="186" height="38" rx="19" fill="#f3f7e8" fill-opacity="0.08" stroke="#dce7ab" stroke-opacity="0.35"/>
+      <circle cx="22" cy="19" r="5" fill="#dce7ab"/>
+      <text x="36" y="24" fill="#f3f7e8">Matches founders</text>
+    </g>
+    <g transform="translate(730 274)">
+      <rect width="196" height="38" rx="19" fill="#f3f7e8" fill-opacity="0.08" stroke="#dce7ab" stroke-opacity="0.35"/>
+      <circle cx="22" cy="19" r="5" fill="#f0c674"/>
+      <text x="36" y="24" fill="#f3f7e8">Writes the cold email</text>
+    </g>
+    <g transform="translate(938 274)">
+      <rect width="168" height="38" rx="19" fill="#dce7ab"/>
+      <text x="84" y="24" fill="#123a2f" text-anchor="middle">You press send</text>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 330" width="1200" height="330" role="img" aria-label="Founder email finder, most reliable first: published address, company pattern, Hunter, mailbox check that sends nothing, then a first-name guess. Each address carries a confidence badge.">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8b9692"/></marker>
+  </defs>
+  <style>
+    .t{font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif}
+    .h{font-family:Georgia,'Times New Roman',serif}
+    .k{font-size:16px;font-weight:700;fill:#111614}
+    .b{font-size:13px;fill:#5f6b67}
+    .badge{font-size:11.5px;font-weight:700}
+  </style>
+  <rect width="1200" height="330" rx="28" fill="#f7f9f6"/>
+  <text x="48" y="58" class="h" font-size="30" fill="#111614">Finding the founder's address, most reliable first</text>
+  <text x="48" y="86" class="t" font-size="15" fill="#5f6b67">The first step that answers wins. Every address shows how sure it is, so you know which ones to double-check.</text>
+  <g class="t">
+    <g transform="translate(48 120)">
+      <rect width="204" height="170" rx="16" fill="#fff" stroke="#e3e9e5"/>
+      <text x="18" y="36" class="k">1 Published</text>
+      <text x="18" y="62" class="b">An address a page</text>
+      <text x="18" y="80" class="b">shows, found during</text>
+      <text x="18" y="98" class="b">the founder lookup.</text>
+      <rect x="18" y="128" width="84" height="24" rx="12" fill="#e7f5ec"/><text x="60" y="144" text-anchor="middle" class="badge" fill="#1b7f4a">Published</text>
+    </g>
+    <g transform="translate(272 120)">
+      <rect width="204" height="170" rx="16" fill="#fff" stroke="#e3e9e5"/>
+      <text x="18" y="36" class="k">2 Company pattern</text>
+      <text x="18" y="62" class="b">Learns the format</text>
+      <text x="18" y="80" class="b">(f.last, first) from any</text>
+      <text x="18" y="98" class="b">known address there.</text>
+      <rect x="18" y="128" width="118" height="24" rx="12" fill="#e9f1fb"/><text x="77" y="144" text-anchor="middle" class="badge" fill="#2f6fb5">Company pattern</text>
+    </g>
+    <g transform="translate(496 120)">
+      <rect width="204" height="170" rx="16" fill="#fff" stroke="#e3e9e5"/>
+      <text x="18" y="36" class="k">3 Hunter</text>
+      <text x="18" y="62" class="b">Optional API key.</text>
+      <text x="18" y="80" class="b">Its own verification</text>
+      <text x="18" y="98" class="b">sets the confidence.</text>
+      <rect x="18" y="128" width="76" height="24" rx="12" fill="#e7f5ec"/><text x="56" y="144" text-anchor="middle" class="badge" fill="#1b7f4a">Verified</text>
+    </g>
+    <g transform="translate(720 120)">
+      <rect width="204" height="170" rx="16" fill="#fff" stroke="#e3e9e5"/>
+      <text x="18" y="36" class="k">4 Mailbox check</text>
+      <text x="18" y="62" class="b">Asks the company mail</text>
+      <text x="18" y="80" class="b">server if an address</text>
+      <text x="18" y="98" class="b">exists. Sends nothing.</text>
+      <rect x="18" y="128" width="76" height="24" rx="12" fill="#e7f5ec"/><text x="56" y="144" text-anchor="middle" class="badge" fill="#1b7f4a">Verified</text>
+      <rect x="102" y="128" width="92" height="24" rx="12" fill="#fbf1d6"/><text x="148" y="144" text-anchor="middle" class="badge" fill="#b98410">Unconfirmed</text>
+    </g>
+    <g transform="translate(944 120)">
+      <rect width="208" height="170" rx="16" fill="#fff" stroke="#e3e9e5" stroke-dasharray="5 5"/>
+      <text x="18" y="36" class="k">5 Guess</text>
+      <text x="18" y="62" class="b">first@domain, the most</text>
+      <text x="18" y="80" class="b">common format at</text>
+      <text x="18" y="98" class="b">small startups.</text>
+      <rect x="18" y="128" width="72" height="24" rx="12" fill="#fdeeec"/><text x="54" y="144" text-anchor="middle" class="badge" fill="#b42318">Guessed</text>
+    </g>
+    <g stroke="#8b9692" stroke-width="2" marker-end="url(#arr)">
+      <path d="M254 205H268"/><path d="M478 205H492"/><path d="M702 205H716"/><path d="M926 205H940"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" width="1200" height="560" role="img" aria-label="Matching funnel: thousands of companies, filtered to those a cold email can reach, scored locally against your profile and preferences, then one model call ranks a short pool and writes a reason for each founder match.">
+  <defs>
+    <filter id="sh" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#0f2a21" flood-opacity="0.12"/></filter>
+    <linearGradient id="f1" x1="0" x2="1"><stop offset="0" stop-color="#dfe8e2"/><stop offset="1" stop-color="#cfdcd4"/></linearGradient>
+  </defs>
+  <style>
+    .t{font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif}
+    .h{font-family:Georgia,'Times New Roman',serif}
+    .lab{font-size:12px;font-weight:700;letter-spacing:1px}
+    .b{font-size:13.5px;fill:#5f6b67}
+    .k{font-size:15px;font-weight:600;fill:#111614}
+  </style>
+  <rect width="1200" height="560" rx="28" fill="#f7f9f6"/>
+  <text x="48" y="58" class="h" font-size="30" fill="#111614">The matching agent: thousands of companies in, a few founders out</text>
+  <text x="48" y="86" class="t" font-size="15" fill="#5f6b67">Three free local passes do most of the work. The model only sees a short pool, once, and has to explain every pick.</text>
+
+  <g class="t">
+    <!-- funnel bands -->
+    <g>
+      <path d="M48 124H720L688 196H80Z" fill="#dfe8e2"/>
+      <text x="72" y="152" class="lab" fill="#21604f">EVERY COMPANY</text>
+      <text x="72" y="178" class="k">Thousands of startups and their live openings</text>
+      <text x="676" y="170" class="h" font-size="28" fill="#21604f" text-anchor="end">2,830</text>
+
+      <path d="M84 206H684L652 278H116Z" fill="#c4d8cc"/>
+      <text x="108" y="234" class="lab" fill="#1b5c48">1 · REACHABLE BY COLD EMAIL</text>
+      <text x="108" y="260" class="b" style="fill:#2c3532">Seed to Series C, 200 people or fewer, not public, no household names</text>
+
+      <path d="M120 288H648L616 360H152Z" fill="#9cc2ad"/>
+      <text x="144" y="316" class="lab" fill="#123a2f">2 · FITS YOUR PREFERENCES</text>
+      <text x="144" y="342" class="b" style="fill:#123a2f">Categories, size, funding stage. Ignored startups never return</text>
+
+      <path d="M156 370H612L580 442H188Z" fill="#4f8f75"/>
+      <text x="180" y="398" class="lab" fill="#f3f7e8">3 · LOCAL SCORE VS YOUR PROFILE</text>
+      <text x="180" y="424" class="b" style="fill:#e3eee8">Skills and roles against fresh openings; small teams rank higher</text>
+
+      <path d="M192 452H576L548 524H220Z" fill="#194c3e"/>
+      <text x="216" y="480" class="lab" fill="#dce7ab">4 · ONE MODEL CALL</text>
+      <text x="216" y="506" class="b" style="fill:#f3f7e8">Ranks the pool, writes the reason</text>
+      <text x="540" y="498" class="h" font-size="26" fill="#dce7ab" text-anchor="end">8 / day</text>
+    </g>
+
+    <!-- example match card -->
+    <text x="770" y="140" class="lab" fill="#21604f">WHAT YOU GET · EXAMPLE</text>
+    <g transform="translate(770 154)" filter="url(#sh)">
+      <rect width="382" height="250" rx="20" fill="#fff" stroke="#e3e9e5"/>
+      <rect x="20" y="20" width="48" height="48" rx="12" fill="#194c3e"/>
+      <path d="M33 52c4-14 8-14 11 0s7 14 11 0" stroke="#dce7ab" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <text x="82" y="40" class="k" font-size="17">Lumen Voice</text>
+      <text x="82" y="60" class="b">Realtime voice agents for Indian languages</text>
+      <g font-size="12" font-weight="700">
+        <rect x="20" y="84" width="58" height="24" rx="12" fill="#e9f1fb"/><text x="49" y="100" text-anchor="middle" fill="#2f6fb5">Seed</text>
+        <rect x="86" y="84" width="88" height="24" rx="12" fill="#e7f5ec"/><text x="130" y="100" text-anchor="middle" fill="#1b7f4a">2 openings</text>
+        <rect x="182" y="84" width="96" height="24" rx="12" fill="#f1f4f0"/><text x="230" y="100" text-anchor="middle" fill="#2c3532">18 people</text>
+      </g>
+      <text x="20" y="136" class="lab" fill="#21604f">WHY YOU</text>
+      <text x="20" y="158" font-size="14" fill="#2c3532">Your WebSocket audio pipeline maps to their</text>
+      <text x="20" y="178" font-size="14" fill="#2c3532">streaming stack, and they are hiring a backend</text>
+      <text x="20" y="198" font-size="14" fill="#2c3532">engineer for latency work.</text>
+      <rect x="20" y="214" width="166" height="1" fill="#e3e9e5"/>
+      <circle cx="30" cy="232" r="8" fill="#dce7ab"/><text x="44" y="237" font-size="13" fill="#2c3532">Priya S., co-founder</text>
+      <rect x="230" y="220" width="64" height="24" rx="12" fill="#194c3e"/><text x="262" y="236" text-anchor="middle" font-size="12" font-weight="700" fill="#f3f7e8">Claim</text>
+      <rect x="302" y="220" width="62" height="24" rx="12" fill="#fff" stroke="#e3e9e5"/><text x="333" y="236" text-anchor="middle" font-size="12" font-weight="700" fill="#5f6b67">Ignore</text>
+    </g>
+
+    <g transform="translate(770 424)">
+      <rect width="382" height="100" rx="16" fill="#fff" stroke="#e3e9e5"/>
+      <text x="20" y="30" class="lab" fill="#21604f">STAYS CHEAP</text>
+      <text x="20" y="54" class="b">The shortlist is saved and keyed to your profile.</text>
+      <text x="20" y="74" class="b">New openings never trigger a model call; changing</text>
+      <text x="20" y="92" class="b">a preference marks it stale for the next refresh.</text>
+    </g>
+  </g>
+</svg>
