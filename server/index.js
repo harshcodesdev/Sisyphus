@@ -47,6 +47,11 @@ app.use((req, res, next) => {
 });
 
 const publicDir = path.join(here, '..', 'public');
+// The landing page stays reachable while signed in or midway through setup.
+app.get(['/landing', '/landing/', '/login'], (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  return res.sendFile(path.join(here, 'login.html'));
+});
 app.use('/landing', express.static(path.join(publicDir, 'landing')));
 process.env.GMAIL_REDIRECT_URI ||= new URL('/api/gmail/callback', origin).href;
 app.get('/company-logos/:domain', logoRoute);
@@ -63,12 +68,6 @@ app.get('/featured-startups', (req, res) => {
 });
 for (const file of ['favicon.svg', 'c.mp4', 'theme.css']) app.get('/' + file, (req, res) => res.sendFile(path.join(publicDir, file)));
 app.use('/fonts', express.static(path.join(publicDir, 'fonts'), { maxAge: '30d', fallthrough: false }));
-app.get('/login', (req, res) => {
-  res.set('Cache-Control', 'no-store');
-  // Show OAuth failures even when the browser still has its guest session.
-  if (!req.query.error && currentSession(req, secure)) return res.redirect('/');
-  return res.sendFile(path.join(here, 'login.html'));
-});
 app.use('/auth', createAuth({ origin, ...googleAuthConfig() }));
 
 // Gate everything else. /api/health stays open for the platform healthcheck.

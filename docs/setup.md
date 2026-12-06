@@ -71,7 +71,9 @@ If deployment stops with an `APP_ORIGIN` error, check the deployed environment v
 2. Alternatively, on Railway, remove `APP_ORIGIN` and configure a public domain so the app can use `RAILWAY_PUBLIC_DOMAIN`. An explicit `APP_ORIGIN` always takes precedence.
 3. Redeploy with the updated variables. Register the same origin's `/auth/google/callback` and, if using Gmail, `/api/gmail/callback` with your Google OAuth client.
 
-For Google sign-in in production, credentials alone are insufficient: set `GOOGLE_ALLOWED_EMAIL` to a comma-separated list of permitted accounts, or set `ALLOW_SIGNUPS=1` to accept any verified Google account. `ALLOW_GUEST=1` only enables guest workspaces. Use **Continue with Google** to return to a saved Google workspace; starting as a guest creates a separate workspace when you are signed out.
+For Google sign-in in production, credentials alone are insufficient: set `GOOGLE_ALLOWED_EMAIL` to a comma-separated list of permitted accounts, or set `ALLOW_SIGNUPS=1` to accept any verified Google account. `ALLOW_GUEST=1` only enables guest workspaces. **Continue with Google** is offered inside onboarding when Google sign-in is enabled. Starting as a guest creates a separate workspace when you are signed out.
+
+Onboarding's **Back to home** link returns to `/landing` without signing out or completing setup. The landing page and `/login` remain accessible with an active session; **Get started** resumes the existing workspace. Closing an onboarding replay also leaves its saved completion unchanged.
 
 ## Founder emails (optional)
 

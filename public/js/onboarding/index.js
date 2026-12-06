@@ -23,10 +23,11 @@ export function startOnboarding({ replay = false, at = 'role', onDone = () => {}
   if (active) return;
   const host_ = document.getElementById('onboarding');
   host_.innerHTML = `<div class="ob" role="dialog" aria-modal="true" aria-label="Set up Sisyphus">
-    <header class="ob-top"><span class="brand"><img src="/favicon.svg" alt="" width="24" height="24">Sisyphus</span>
+    <header class="ob-top"><a class="brand" href="/landing" aria-label="Sisyphus home"><img src="/favicon.svg" alt="" width="24" height="24">Sisyphus</a>
       <div class="ob-progress" aria-hidden="true"><i></i></div>
       <div class="ob-actions"><button class="btn ghost sm ob-back gone" tabindex="-1" aria-hidden="true">${icon('left')}Back</button>
-      ${replay ? `<button class="btn ghost icon-only ob-close" aria-label="Close setup">${icon('x')}</button>` : ''}</div></header>
+      ${replay ? `<button class="btn ghost icon-only ob-close" aria-label="Close setup">${icon('x')}</button>`
+        : `<a class="btn ghost sm ob-home" href="/landing" aria-label="Leave setup and return home">Back to home ${icon('x')}</a>`}</div></header>
     <div class="ob-stage"></div></div>`;
   host_.classList.add('open');
   document.documentElement.style.overflow = 'hidden';
@@ -80,7 +81,13 @@ export function startOnboarding({ replay = false, at = 'role', onDone = () => {}
       fail(error);
       return;
     }
+    dismiss();
+  }
+
+  // Closing a replay never changes saved onboarding completion.
+  function dismiss() {
     for (const fn of cleanups) fn();
+    cleanups.clear();
     root.classList.add('leaving');
     setTimeout(() => {
       host_.classList.remove('open');
@@ -92,7 +99,7 @@ export function startOnboarding({ replay = false, at = 'role', onDone = () => {}
   }
 
   root.querySelector('.ob-back').onclick = (e) => { if (!e.currentTarget.classList.contains('gone')) go(STEPS[index - 1], -1); };
-  root.querySelector('.ob-close')?.addEventListener('click', finish);
+  root.querySelector('.ob-close')?.addEventListener('click', dismiss);
 
   get('/profile').then((p) => {
     candidate = p.candidate;
