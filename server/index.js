@@ -1,8 +1,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resolveOrigin } from './core/origin.js';
+import { googleAuthConfig } from './auth/config.js';
 
 if (fs.existsSync('.env')) process.loadEnvFile('.env');
+
+// Validate hosting configuration before opening the database or starting setup.
+const PUBLIC = Boolean(process.env.RAILWAY_ENVIRONMENT || process.env.PUBLIC_MODE === '1' || process.env.NODE_ENV === 'production');
+const PORT = Number(process.env.PORT) || 4300;
+const origin = resolveOrigin(process.env, PORT);
+const secure = new URL(origin).protocol === 'https:';
 
 const { default: express } = await import('express');
 const { db, q } = await import('./core/db.js');
@@ -19,22 +27,7 @@ const { log } = await import('./core/bus.js');
 
 await setupWorkspace();
 
-// Hosted environments need an exact HTTPS origin so OAuth callbacks and secure cookies agree.
-const PUBLIC = Boolean(process.env.RAILWAY_ENVIRONMENT || process.env.PUBLIC_MODE === '1' || process.env.NODE_ENV === 'production');
 const here = path.dirname(fileURLToPath(import.meta.url));
-const PORT = Number(process.env.PORT) || 4300;
-const railwayDomain = process.env.RAILWAY_PUBLIC_DOMAIN;
-const origin = process.env.APP_ORIGIN || (railwayDomain ? `https://${railwayDomain}` : `http://localhost:${PORT}`);
-const originUrl = new URL(origin);
-const localOrigin = ['localhost', '127.0.0.1', '[::1]'].includes(originUrl.hostname);
-if (originUrl.username || originUrl.password || originUrl.pathname !== '/' || originUrl.search || originUrl.hash ||
-    (originUrl.protocol !== 'https:' && (!localOrigin || PUBLIC || originUrl.protocol !== 'http:'))) {
-  throw new Error('APP_ORIGIN must be an HTTPS origin, or a local HTTP origin for development');
-}
-const secure = originUrl.protocol === 'https:';
-const googleClientId = process.env.GOOGLE_CLIENT_ID || process.env.GMAIL_CLIENT_ID;
-const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET || process.env.GMAIL_CLIENT_SECRET;
-const googleAllowedEmail = process.env.GOOGLE_ALLOWED_EMAIL?.trim().toLowerCase() || '';
 
 const app = express();
 app.disable('x-powered-by');
@@ -70,12 +63,13 @@ app.get('/featured-startups', (req, res) => {
 });
 for (const file of ['favicon.svg', 'c.mp4', 'theme.css']) app.get('/' + file, (req, res) => res.sendFile(path.join(publicDir, file)));
 app.use('/fonts', express.static(path.join(publicDir, 'fonts'), { maxAge: '30d', fallthrough: false }));
-app.get('/login', (req, res) => (currentSession(req, secure) ? res.redirect('/') : res.sendFile(path.join(here, 'login.html'))));
-app.use('/auth', createAuth({ origin, clientId: googleClientId, clientSecret: googleClientSecret,
-  // Locally anyone may sign in. Hosted, set GOOGLE_ALLOWED_EMAIL (a list) or ALLOW_SIGNUPS=1.
-  allowedEmail: googleAllowedEmail, openSignup: !PUBLIC || process.env.ALLOW_SIGNUPS === '1',
-  // Hosted deployments are open to anyone with the URL, so guest access there is opt-in.
-  allowGuest: !PUBLIC || process.env.ALLOW_GUEST === '1' }));
+app.get('/login', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  // Show OAuth failures even when the browser still has its guest session.
+  if (!req.query.error && currentSession(req, secure)) return res.redirect('/');
+  return res.sendFile(path.join(here, 'login.html'));
+});
+app.use('/auth', createAuth({ origin, ...googleAuthConfig() }));
 
 // Gate everything else. /api/health stays open for the platform healthcheck.
 app.use((req, res, next) => {

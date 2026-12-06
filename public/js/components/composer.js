@@ -20,7 +20,8 @@ const emailBadge = (contact) => {
   return badge ? `<span class="badge ${badge[0]}" title="${esc(badge[3])}">${badge[1] ? icon(badge[1]) : ''}${badge[2]}</span>` : '';
 };
 
-const sendHint = (gmail, hasEmail) => hasEmail ? `From ${esc(gmail.account || 'your Gmail')}. Nothing is sent until you slide.` : 'Add their email address above to send.';
+const sendHint = (gmail, hasEmail, contact) => !contact?.id ? 'Add the founder contact above before sending.'
+  : hasEmail ? `From ${esc(gmail.account || 'your Gmail')}. Nothing is sent until you slide.` : 'Add their email address above to send.';
 
 export function composerHtml(item, { gmail }) {
   const c = item.contact;
@@ -43,8 +44,8 @@ export function composerHtml(item, { gmail }) {
       <span class="save-state small faint" aria-live="polite">${d.edited ? 'Your edits are saved' : d.subject ? 'Written for you, saved' : ''}</span>
       <button class="btn ${d.body ? 'ghost' : 'brand'} sm" data-rewrite>${icon(d.body ? 'refresh' : 'sparkle')}${d.body ? 'Rewrite' : 'Write it for me'}</button>
     </footer>`}
-    ${sent ? '' : gmail?.connected ? `<div class="composer-send">${swipeHtml('slide to send', !c?.email)}
-        <p class="small faint send-hint">${sendHint(gmail, c?.email)}</p></div>`
+    ${sent ? '' : gmail?.connected ? `<div class="composer-send">${swipeHtml('slide to send', !c?.id || !c?.email)}
+        <p class="small faint send-hint">${sendHint(gmail, c?.email, c)}</p></div>`
       : `<div class="composer-send manual"><p class="small faint">Send it from your mail app, then mark it sent.</p><div class="manual-actions">
         <a class="btn sm" data-open-gmail target="_blank" rel="noopener">${icon('external')}Open in Gmail</a>
         <button class="btn sm" data-copy>${icon('copy')}<span>Copy</span></button><button class="btn primary sm" data-mark>${icon('check')}I sent it</button></div></div>`}
@@ -78,13 +79,17 @@ export function bindComposer(root, item, { gmail, onSent = () => {} } = {}) {
   subject?.addEventListener('input', save);
   body?.addEventListener('input', save);
 
-  const canSend = () => /\S+@\S+\.\S+/.test(email?.value || '');
+  const requireContact = () => {
+    if (!item.contact?.id) throw new Error('Add the founder contact above before sending. Enter their name and email, then click Add.');
+    return item.contact;
+  };
+  const canSend = () => Boolean(item.contact?.id) && /\S+@\S+\.\S+/.test(email?.value || '');
   const paintSendable = () => {
     if (!swipeEl) return;
     swipeEl.setAttribute('aria-disabled', String(!canSend()));
     swipeEl.tabIndex = canSend() ? 0 : -1;
     const hint = $('.send-hint');
-    if (hint) hint.innerHTML = sendHint(gmail, canSend());
+    if (hint) hint.innerHTML = sendHint(gmail, canSend(), item.contact);
   };
   email?.addEventListener('input', paintSendable);
   if (email && item.contact) email.addEventListener('change', async () => {
@@ -148,13 +153,14 @@ export function bindComposer(root, item, { gmail, onSent = () => {} } = {}) {
   if (swipeEl) bindSwipe(swipeEl, async () => {
     const { subject: su, body: text } = fields();
     try {
+      const contact = requireContact();
       if (!canSend()) throw new Error('Add the recipient email first');
       if (!su || !text) throw new Error('Add a subject and a message first');
-      const result = await post('/outreach/send', { companyId: item.id, contactId: item.contact.id, recipient: email.value.trim(),
+      const result = await post('/outreach/send', { companyId: item.id, contactId: contact.id, recipient: email.value.trim(),
         subject: su, body: text, requestId: crypto.randomUUID() });
       if (result.status === 'failed') throw new Error(result.error || 'Gmail rejected the message');
       if (result.status !== 'sent') toast('Gmail has the message; delivery will confirm on the next sync');
-      else toast('Sent to ' + item.contact.name);
+      else toast('Sent to ' + contact.name);
       $('.send-hint')?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' });
       setTimeout(markSent, 500);
     } catch (error) { fail(error); throw error; }
@@ -183,9 +189,10 @@ export function bindComposer(root, item, { gmail, onSent = () => {} } = {}) {
     $('[data-mark]').onclick = (e) => busy(e.target.closest('button'), async () => {
       const f = fields();
       try {
+        const contact = requireContact();
         if (!canSend()) throw new Error('Add the recipient email first');
         if (!f.subject || !f.body) throw new Error('Add a subject and a message first');
-        await post('/outreach/manual', { companyId: item.id, contactId: item.contact.id, recipient: email.value.trim(), ...f });
+        await post('/outreach/manual', { companyId: item.id, contactId: contact.id, recipient: email.value.trim(), ...f });
         toast('Marked as sent. It is on your tracker.');
         const row = root.querySelector('.composer-send');
         row.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateY(6px)' }], { duration: 220, fill: 'forwards' })

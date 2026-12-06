@@ -35,6 +35,7 @@ export function startOnboarding({ replay = false, at = 'role', onDone = () => {}
   const cleanups = new Set();
   let candidate = {};
   let index = 0;
+  let finishing = false;
 
   const ctx = { stage, root, candidate: () => candidate, next, go, finish, cleanup: (fn) => cleanups.add(fn) };
   active = ctx;
@@ -55,7 +56,7 @@ export function startOnboarding({ replay = false, at = 'role', onDone = () => {}
     back.classList.toggle('gone', noBack);
     back.tabIndex = noBack ? -1 : 0;
     back.setAttribute('aria-hidden', String(noBack));
-    if (!replay) setStep(step).catch(() => {});
+    if (!replay) setStep(step).catch(fail);
     const old = stage.firstElementChild;
     if (old && motionOk()) {
       old.classList.add(direction > 0 ? 'out-left' : 'out-right');
@@ -70,8 +71,16 @@ export function startOnboarding({ replay = false, at = 'role', onDone = () => {}
   }
   function next() { return go(STEPS[index + 1] || 'send'); }
   async function finish() {
+    if (finishing) return;
+    finishing = true;
+    try {
+      await setStep('done', true);
+    } catch (error) {
+      finishing = false;
+      fail(error);
+      return;
+    }
     for (const fn of cleanups) fn();
-    await setStep('done', true).catch(() => {});
     root.classList.add('leaving');
     setTimeout(() => {
       host_.classList.remove('open');

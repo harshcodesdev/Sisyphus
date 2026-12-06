@@ -4,6 +4,7 @@ import { OAuth2Client } from 'google-auth-library';
 import { db, assignLegacyData } from '../core/db.js';
 import { isGuestSub } from './roles.js';
 import { eraseWorkspace } from './account.js';
+import { googleAuthConfig, googleAuthEnabled } from './config.js';
 
 const SESSION_LIFETIME = 30 * 86400_000;
 const LOGIN_LIFETIME = 10 * 60_000;
@@ -70,7 +71,7 @@ export function currentSession(req, secure) {
   `).get(digest(value), Date.now());
 }
 
-export const googleSignInConfigured = () => Boolean((process.env.GOOGLE_CLIENT_ID || process.env.GMAIL_CLIENT_ID) && (process.env.GOOGLE_CLIENT_SECRET || process.env.GMAIL_CLIENT_SECRET));
+export const googleSignInConfigured = () => googleAuthEnabled(googleAuthConfig());
 
 // Every Google account and every guest is its own user with a private workspace. Only scraped
 // data (sources, jobs, companies, discovered founders) is shared between them.
@@ -82,7 +83,7 @@ export function createAuth({ origin, clientId, clientSecret, allowedEmail = '', 
   const appUrl = new URL(origin);
   const secure = appUrl.protocol === 'https:';
   const callback = new URL('/auth/google/callback', origin).href;
-  const enabled = Boolean(clientId && clientSecret && (allowList.length || openSignup));
+  const enabled = googleAuthEnabled({ clientId, clientSecret, allowedEmail, openSignup });
   const google = new OAuth2Client({
     clientId,
     clientSecret,

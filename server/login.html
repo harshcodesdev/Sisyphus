@@ -19,6 +19,7 @@
       <section class="choice">
         <h2>Where are you looking?</h2>
         <div class="choices"><a href="/auth/start" data-location="India or remote">India or remote</a><a href="/auth/start" data-location="Anywhere">Anywhere</a></div>      </section>
+      <p><a href="/auth/google">Continue with Google</a> to open your saved workspace.</p>
       <p class="error" id="error" role="alert" hidden></p>
     </section>
     <section class="app-demo" aria-label="Sisyphus preview: your agent finds startups that fit your experience and drafts the introduction for you to approve">
@@ -86,7 +87,7 @@ fetch('/featured-startups').then(r=>r.json()).then(teams=>{
     name.textContent=team.name;info.textContent=team.description||'';a.append(name,info);document.querySelector('#featuredTeams').append(a);
   }
 }).catch(()=>document.querySelector('.featured').hidden=true);
-const errors={unavailable:'Google sign-in is not configured. Add a Google OAuth client to the server environment.',invalid:'This sign-in attempt ended or expired. Start again.',failed:'Google sign-in failed. Try again.',account:'This Google account is not authorized for this Sisyphus workspace.',guest:'Starting without an account is turned off on this server. Continue with Google.',owned:'This workspace is linked to a Google account. Continue with Google.'};
+const errors={unavailable:'Google sign-in is unavailable. Configure GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, plus GOOGLE_ALLOWED_EMAIL or ALLOW_SIGNUPS=1 on hosted servers.',invalid:'This sign-in attempt ended or expired. Start again.',failed:'Google sign-in failed. Try again.',account:'This Google account is not authorized for this Sisyphus workspace.',guest:'Starting without an account is turned off on this server. Continue with Google.',owned:'This workspace is linked to a Google account. Continue with Google.'};
 const code=new URLSearchParams(location.search).get('error');
 if(errors[code]){const el=document.getElementById('error');el.textContent=errors[code];el.hidden=false;}
 </script>

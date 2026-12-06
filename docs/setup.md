@@ -65,6 +65,14 @@ For testing or an existing server-side authorization, `GMAIL_REFRESH_TOKEN` or `
 - **Storage.** The database is `data/leadintel.db`, or `DB_PATH`. On Railway, attach a volume. Its `RAILWAY_VOLUME_MOUNT_PATH` is used automatically, so data survives deploys.
 - **Same-origin writes.** Write requests from other origins are rejected with `403`. If you run on a non-default port, set `APP_ORIGIN` to match it.
 
+If deployment stops with an `APP_ORIGIN` error, check the deployed environment variables:
+
+1. Set `APP_ORIGIN` to the app's public HTTPS origin, such as `https://your-app.up.railway.app`. Do not use `http://localhost:4300`, an internal service URL, or a URL with a path such as `/login`.
+2. Alternatively, on Railway, remove `APP_ORIGIN` and configure a public domain so the app can use `RAILWAY_PUBLIC_DOMAIN`. An explicit `APP_ORIGIN` always takes precedence.
+3. Redeploy with the updated variables. Register the same origin's `/auth/google/callback` and, if using Gmail, `/api/gmail/callback` with your Google OAuth client.
+
+For Google sign-in in production, credentials alone are insufficient: set `GOOGLE_ALLOWED_EMAIL` to a comma-separated list of permitted accounts, or set `ALLOW_SIGNUPS=1` to accept any verified Google account. `ALLOW_GUEST=1` only enables guest workspaces. Use **Continue with Google** to return to a saved Google workspace; starting as a guest creates a separate workspace when you are signed out.
+
 ## Founder emails (optional)
 
 Founder names come from the web search lookup. Addresses are then worked out as described in [Architecture](architecture.md#3b-founder-email-serveroutreachemail-finderjs). Two optional upgrades:
