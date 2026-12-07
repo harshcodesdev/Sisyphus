@@ -1,0 +1,4 @@
+body{color:#182d25;background:#edf3ed;font:15px system-ui;padding:24px}
+main{max-width:520px;margin:auto;padding:28px;background:#fff;border-radius:20px;border:1px solid #d9e4dc}
+h1{font:38px Georgia}label{display:block;margin-block:18px}select,button{padding:8px;border:1px solid #bacbc2;border-radius:8px;background:#fff;color:inherit}
+button{background:#184737;color:white;cursor:pointer;padding-inline:15px}code{overflow-wrap:anywhere}

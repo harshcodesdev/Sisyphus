@@ -1,0 +1,89 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { createHash, randomBytes } from 'node:crypto';
+import express from 'express';
+
+process.env.DB_PATH = ':memory:';
+const { db, q } = await import('../server/core/db.js');
+const { asUser } = await import('../server/core/context.js');
+const { addDocument } = await import('../server/research/documents.js');
+const { saveConfig } = await import('../server/core/config.js');
+const { planApplication, saveApplicationProfile } = await import('../server/api/extension-mapping.js');
+const { extensionRouters } = await import('../server/api/extension.js');
+const { readBoard } = await import('../server/outreach/board.js');
+test.after(() => db.close());
+
+const id = 'abcdefghijklmnopabcdefghijklmnop';
+const sha = (text) => createHash('sha256').update(text).digest('base64url');
+const token = () => randomBytes(32).toString('base64url');
+const origin = 'http://localhost:4300';
+
+test('field mapping respects confirmed profile facts and leaves sensitive answers and consents for manual entry', async () => {
+  await asUser('mapping', async () => {
+    saveConfig({ candidate: { name: 'Asha Rao', linkedinUrl: 'https://www.linkedin.com/in/example', location: 'United States' } });
+    saveApplicationProfile({ country: 'Canada' });
+    const [doc] = addDocument({ name: 'Resume.pdf', kind: 'resume', data: Buffer.from('%PDF-fixture').toString('base64') });
+    const result = await planApplication({ account: { email: 'asha@example.com' }, generate: false, rawFields: [
+      { id: 'name', label: 'First name', type: 'text', autocomplete: 'given-name' },
+      { id: 'email', label: 'Email address', type: 'email' },
+      { id: 'country', label: 'Country', type: 'select', options: [{ label: 'Canada', value: 'CA' }] },
+      { id: 'resume', label: 'Upload Résumé', type: 'file' },
+      { id: 'word', label: 'Upload Résumé', type: 'file', acceptsPdf: false },
+      { id: 'certify', label: 'I certify the information is correct', type: 'checkbox' },
+      { id: 'visa', label: 'Will you need visa sponsorship?', type: 'radio', options: [{ label: 'No', value: 'n' }] },
+      { id: 'salary', label: 'Salary expectations', type: 'textarea' },
+    ] });
+    assert.deepEqual(result.suggestions.map(({ id, value }) => [id, value]), [['name', 'Asha'], ['email', 'asha@example.com'], ['country', 'CA'], ['resume', 'Resume.pdf']]);
+    assert.equal(result.suggestions.find(({ id }) => id === 'resume').documentId, doc.id);
+    assert.deepEqual(result.manual, ['word', 'certify', 'visa', 'salary']);
+  });
+});
+
+test('extension sign-in binds a single-use code to the existing Google account and scopes résumé and tracker access', async (t) => {
+  const session = token(), verifier = token(), state = token();
+  const userId = 'ext-user';
+  q.run("INSERT INTO users(id,google_sub,email,name,created_at) VALUES(?,'google-fixture','asha@example.com','Asha',?)", userId, Date.now());
+  q.run('INSERT INTO sessions VALUES(?,?,?)', sha(session), userId, Date.now() + 60_000);
+  const own = asUser(userId, () => addDocument({ name: 'Private resume.pdf', data: Buffer.from('%PDF-own').toString('base64') })[0]);
+  const other = asUser('other', () => addDocument({ name: 'Other.pdf', data: Buffer.from('%PDF-other').toString('base64') })[0]);
+  const routers = extensionRouters({ origin, allowedIds: id });
+  const server = express().use(express.json()).use('/extension', routers.web).use('/api/extension', routers.app).listen(0, '127.0.0.1');
+  t.after(() => server.close());
+  await once(server, 'listening');
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const extensionHeaders = { 'X-Sisyphus-Extension': id, Origin: 'chrome-extension://' + id };
+  const status = await fetch(base + '/api/extension/status', { headers: extensionHeaders });
+  assert.deepEqual(await status.json(), { enabled: true });
+  assert.equal((await fetch(base + '/api/extension/status')).status, 403);
+  const post = (route, body, headers) => fetch(base + route, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
+  const request = { extensionId: id, challenge: sha(verifier), state };
+  assert.equal((await post('/extension/authorize', request, { Origin: 'https://example.com', Cookie: 'sisyphus_session=' + session })).status, 403);
+  const response = await post('/extension/authorize', request, { Origin: origin, Cookie: 'sisyphus_session=' + session });
+  assert.equal(response.status, 200);
+  const callback = new URL((await response.json()).redirect);
+  assert.equal(callback.origin, 'https://' + id + '.chromiumapp.org');
+  assert.equal(callback.searchParams.get('state'), state);
+  const code = callback.searchParams.get('code');
+  assert.equal((await post('/api/extension/token', { code, verifier: token() }, extensionHeaders)).status, 401);
+  assert.equal((await post('/api/extension/token', { code, verifier }, { ...extensionHeaders, Origin: 'https://example.com' })).status, 403);
+  const exchange = await post('/api/extension/token', { code, verifier }, extensionHeaders);
+  assert.equal(exchange.status, 200);
+  const connected = await exchange.json();
+  assert.equal(connected.account.email, 'asha@example.com');
+  assert.equal((await post('/api/extension/token', { code, verifier }, extensionHeaders)).status, 401);
+  const credentials = { ...extensionHeaders, Authorization: 'Bearer ' + connected.token };
+  assert.equal((await fetch(base + '/api/extension/documents/' + own.id, { headers: credentials })).status, 200);
+  assert.equal((await fetch(base + '/api/extension/documents/' + other.id, { headers: credentials })).status, 404);
+  const job = { title: 'Engineer', employer: 'Fixture', url: 'https://example.com/job?utm_source=portal' };
+  const saved = await (await post('/api/extension/jobs', { job }, credentials)).json();
+  assert.equal(saved.stage, 'Saved');
+  const applied = await (await post('/api/extension/jobs', { job: { ...job, title: 'Different headline', url: 'https://example.com/job' }, applied: true }, credentials)).json();
+  assert.equal(applied.id, saved.id);
+  assert.equal(applied.stage, 'Applied');
+  assert.equal(asUser(userId, () => readBoard('jobs').cards.length), 1);
+  assert.equal(asUser('other', () => readBoard('jobs').cards.length), 0);
+  await post('/api/extension/logout', {}, credentials);
+  assert.equal((await fetch(base + '/api/extension/me', { headers: credentials })).status, 401);
+  assert.ok(q.get('SELECT id FROM users WHERE id=?', userId));
+});

@@ -1,0 +1,224 @@
+(() => {
+  if (globalThis.SisyphusForm) return;
+  const ids = new WeakMap();
+  let counter = 0;
+  const compact = (value, limit = 220) => String(value || '').replace(/\s+/g, ' ').trim().slice(0, limit);
+  const controlId = (element) => {
+    if (!ids.has(element)) ids.set(element, 'f' + ++counter);
+    return ids.get(element);
+  };
+  const suppressed = /^(hidden|submit|button|reset|image|password|search|range|color|time|month|week)$/;
+  const addressOrPayment = /\b(?:cc-[\w-]+|one-time-code|current-password|new-password)\b/i;
+
+  function roots() {
+    const result = [];
+    function visit(root) {
+      if (!root || result.includes(root) || result.length >= 30) return;
+      result.push(root);
+      for (const node of root.querySelectorAll('*')) {
+        if (node.id === 'sisyphus-extension-panel') continue;
+        if (node.shadowRoot) visit(node.shadowRoot);
+        if (node.tagName === 'IFRAME') {
+          try { if (node.contentDocument) visit(node.contentDocument); } catch {}
+        }
+      }
+    }
+    visit(document);
+    return result;
+  }
+  function label(element) {
+    const root = element.getRootNode();
+    // A wrapping label can contain a select. Its options are choices, not part of the question.
+    const textOf = (node) => {
+      if (!node) return '';
+      const copy = node.cloneNode(true);
+      for (const control of copy.querySelectorAll('input,select,textarea,button,[aria-hidden="true"]')) control.remove();
+      return copy.textContent;
+    };
+    const aria = (element.getAttribute('aria-labelledby') || '').split(/\s+/).map((id) => textOf(root.getElementById?.(id))).filter(Boolean);
+    return compact(aria.join(' ') || element.getAttribute('aria-label') ||
+      [...(element.labels || [])].map(textOf).join(' ') ||
+      textOf(element.closest('label')) || element.getAttribute('placeholder') ||
+      element.name?.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[^\w]+/g, ' ') ||
+      element.id?.replace(/[-_]+/g, ' '));
+  }
+
+  function visible(element) {
+    if (!element.isConnected || element.matches(':disabled,[readonly],[aria-disabled="true"]') ||
+        element.closest('[inert],[hidden],[aria-hidden="true"]')) return false;
+    const win = element.ownerDocument.defaultView;
+    if (!win) return false;
+    const style = win.getComputedStyle(element);
+    if (style.visibility === 'hidden' || style.display === 'none') return false;
+    if (element.getClientRects().length && (style.opacity !== '0' || element.type === 'file')) return true;
+    return element.type === 'file' && [...(element.labels || [])].some((label) => label.getClientRects().length && win.getComputedStyle(label).visibility !== 'hidden');
+  }
+
+  function scan() {
+    const fields = [];
+    const nodes = new Map();
+    for (const root of roots()) {
+      const elements = [...root.querySelectorAll('input, textarea, select, [contenteditable="true"][role="textbox"]')];
+      const radioGroups = new Map();
+      for (const el of elements) {
+        if (!visible(el) || el.tagName === 'SELECT' && el.multiple) continue;
+        const type = el.tagName === 'SELECT' ? 'select' : el.tagName === 'TEXTAREA' || el.isContentEditable ? 'textarea' : el.type;
+        if (suppressed.test(type) || !type || addressOrPayment.test(el.autocomplete || '')) continue;
+        let groupLabel = label(el);
+        let options = [];
+        let group = [el];
+        if (type === 'radio') {
+          const owner = el.form || el.closest('[role="radiogroup"],fieldset') || root;
+          const seen = radioGroups.get(owner) || new Set();
+          if (el.name && seen.has(el.name)) continue;
+          if (el.name) seen.add(el.name);
+          radioGroups.set(owner, seen);
+          group = el.name ? elements.filter((item) => item.type === 'radio' && item.name === el.name &&
+            (item.form || item.closest('[role="radiogroup"],fieldset') || root) === owner && visible(item)) : [el];
+          const container = el.closest('fieldset,[role="radiogroup"]');
+          groupLabel = compact(container?.querySelector('legend')?.textContent || (container && label(container)) || el.name || groupLabel);
+          options = group.map((item) => ({ value: item.value, label: label(item) || item.value }));
+        }
+        if (!groupLabel) continue;
+        if (type === 'select') options = [...el.options].filter((option) => !option.disabled && option.value)
+          .slice(0, 80).map((option) => ({ value: option.value, label: compact(option.textContent) }));
+        const id = controlId(el);
+        const hint = compact([el.name, ...((el.getAttribute('aria-describedby') || '').split(/\s+/)
+          .map((key) => root.getElementById?.(key)?.textContent))].filter(Boolean).join(' '));
+        fields.push({
+          id, label: groupLabel, hint, type, options, autocomplete: el.autocomplete || '',
+          required: group.some((item) => item.required || item.getAttribute('aria-required') === 'true'),
+          maxLength: el.maxLength > 0 ? el.maxLength : undefined,
+          acceptsPdf: !el.accept || /(?:^|,)\s*(?:\.pdf|application\/pdf|application\/\*|\*\/\*)\s*(?:,|$)/i.test(el.accept),
+        });
+        nodes.set(id, group);
+        if (fields.length >= 60) return { fields, nodes };
+      }
+    }
+    return { fields, nodes };
+  }
+
+  function applicationSteps() {
+    let hasNext = false;
+    for (const root of roots()) {
+      const current = [...root.querySelectorAll('[aria-current="step"], [role="progressbar"], legend, form h2')].slice(0, 40);
+      for (const item of current) {
+        const text = compact([item.getAttribute('aria-label'), item.getAttribute('aria-valuetext'), item.textContent].filter(Boolean).join(' '));
+        const match = text.match(/\bstep\s+(\d+)\s*(?:of|\/)\s*(\d+)\b/i);
+        if (match && Number(match[1]) <= Number(match[2]) && Number(match[2]) > 1) return { current: Number(match[1]), total: Number(match[2]) };
+      }
+      hasNext ||= [...root.querySelectorAll('form button,form input[type="submit"], [role="form"] button')].slice(0, 120)
+        .some((button) => visible(button) && /^(?:next|continue|review application)(?:\b|$)/i.test(compact(button.textContent || button.value, 60)));
+    }
+    return { hasNext };
+  }
+
+  function fire(element) {
+    const { Event } = element.ownerDocument.defaultView;
+    for (const type of ['input', 'change']) element.dispatchEvent(new Event(type, { bubbles: true, composed: true }));
+  }
+
+  function fill(nodes, answer) {
+    const target = nodes?.[0];
+    if (!target || !visible(target)) return 'missing';
+    const win = target.ownerDocument.defaultView;
+    if (target.type === 'radio') {
+      const choice = nodes.find((el) => visible(el) && el.value === answer.value);
+      if (!choice) return 'unsupported';
+      if (nodes.some((el) => el.checked)) return 'existing';
+      choice.click();
+      flash(choice);
+      return choice.checked ? 'filled' : 'unsupported';
+    }
+    if (target.type === 'file') {
+      if (!answer.file || !win.DataTransfer) return 'unsupported';
+      if (target.files?.length) return 'existing';
+      const transfer = new win.DataTransfer();
+      transfer.items.add(answer.file);
+      target.files = transfer.files;
+    } else if (target.isContentEditable) {
+      if (target.textContent.trim()) return 'existing';
+      target.textContent = answer.value;
+    } else {
+      if (target.type === 'checkbox' || target.type === 'password') return 'unsupported';
+      if (target.value.trim()) return 'existing';
+      const proto = target.tagName === 'SELECT' ? win.HTMLSelectElement.prototype
+        : target.tagName === 'TEXTAREA' ? win.HTMLTextAreaElement.prototype : win.HTMLInputElement.prototype;
+      const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+      if (!setter) return 'unsupported';
+      setter.call(target, answer.value);
+      if (target.value !== answer.value) return 'unsupported';
+    }
+    fire(target);
+    flash(target);
+    return 'filled';
+  }
+
+  function flash(element) {
+    if (!element.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    element.animate([{ outline: '3px solid #449875', outlineOffset: '3px' }, { outlineColor: '#44987500', outlineOffset: '6px' }], { duration: 1200 });
+  }
+
+  function jobDetails() {
+    let posting;
+    const find = (value, depth = 0) => {
+      if (!value || depth > 6 || typeof value !== 'object') return;
+      if (Array.isArray(value)) {
+        for (const item of value.slice(0, 50)) { const match = find(item, depth + 1); if (match) return match; }
+      } else {
+        if ([value['@type']].flat().includes('JobPosting')) return value;
+        return find(value['@graph'], depth + 1);
+      }
+    };
+    for (const script of [...document.querySelectorAll('script[type="application/ld+json"]')].slice(0, 15)) {
+      if (script.textContent.length > 250000) continue;
+      try { posting = find(JSON.parse(script.textContent)); if (posting) break; } catch {}
+    }
+    const meta = (key) => document.querySelector('meta[property="' + key + '"]')?.content;
+    const heading = compact(posting?.title || document.querySelector('main h1,h1')?.textContent || meta('og:title') || document.title, 200);
+    const company = posting?.hiringOrganization?.name || document.querySelector('[itemprop="hiringOrganization"] [itemprop="name"]')?.textContent;
+    const employer = compact(company || meta('og:site_name') || location.hostname.replace(/^www\./, ''), 160);
+    const address = [posting?.jobLocation].flat().filter(Boolean).map(({ address }) =>
+      typeof address === 'string' ? address : [address?.addressLocality, address?.addressRegion, address?.addressCountry].filter(Boolean).join(', '));
+    const description = compact(String(posting?.description || meta('og:description') || document.querySelector('meta[name="description"]')?.content || '')
+      .replace(/<[^>]*>/g, ' '), 2400);
+    let url = new URL(location.href);
+    try {
+      const canonical = new URL(document.querySelector('link[rel="canonical"]')?.href);
+      const samePage = canonical.pathname.replace(/\/$/, '') === url.pathname.replace(/\/$/, '');
+      // A board can declare its list page canonical. Keep the posting's URL and its job ID.
+      if (canonical.origin === url.origin && samePage && (!url.search || canonical.search)) url = canonical;
+    } catch {}
+    url.hash = '';
+    for (const key of [...url.searchParams.keys()]) {
+      if (/^(?:utm_|.*token|.*session|.*secret|.*signature|password|auth|code|email|api[_-]?key)/i.test(key)) url.searchParams.delete(key);
+    }
+    return { title: heading, employer, location: compact([...new Set(address)].join(' · '), 160), description, url: url.href };
+  }
+
+  function coverPdf(text) {
+    const ascii = (value) => value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/[^\x20-\x7e]/g, ' ');
+    const lines = String(text).slice(0, 6000).split(/\r?\n/).flatMap((paragraph) => ascii(paragraph).match(/.{1,82}(?:\s|$)|.{1,82}/g) || ['']);
+    const pages = Array.from({ length: Math.max(1, Math.ceil(lines.length / 46)) }, (_, i) => lines.slice(i * 46, (i + 1) * 46));
+    const pageIds = pages.map((_, i) => 4 + i * 2);
+    const objects = ['<< /Type /Catalog /Pages 2 0 R >>',
+      '<< /Type /Pages /Kids [' + pageIds.map((id) => id + ' 0 R').join(' ') + '] /Count ' + pages.length + ' >>',
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+    const escaped = (line) => line.trim().replace(/[\\()]/g, '\\$&');
+    pages.forEach((lines, i) => {
+      const pageId = pageIds[i];
+      const content = 'BT /F1 11 Tf 15 TL 48 746 Td\n' + lines.map((line) => '(' + escaped(line) + ') Tj T*').join('\n') + '\nET';
+      objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents ' + (pageId + 1) + ' 0 R >>',
+        '<< /Length ' + content.length + ' >>\nstream\n' + content + '\nendstream');
+    });
+    let pdf = '%PDF-1.4\n';
+    const offsets = [0];
+    objects.forEach((object, i) => { offsets.push(pdf.length); pdf += (i + 1) + ' 0 obj\n' + object + '\nendobj\n'; });
+    const xref = pdf.length;
+    pdf += 'xref\n0 ' + offsets.length + '\n0000000000 65535 f \n' + offsets.slice(1).map((offset) => String(offset).padStart(10, '0') + ' 00000 n \n').join('');
+    pdf += 'trailer\n<< /Size ' + offsets.length + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n';
+    return new File([pdf], 'cover-letter.pdf', { type: 'application/pdf' });
+  }
+
+  globalThis.SisyphusForm = { roots, scan, fill, applicationSteps, jobDetails, coverPdf };
+})();

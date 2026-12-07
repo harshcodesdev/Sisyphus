@@ -253,7 +253,7 @@ export const J = (s, fb) => {
 // (source state, migrations) is shared by the whole server.
 export const USER_KEYS = new Set(['config', 'preferences', 'candidate_knowledge', 'profile_documents', 'shortlist', 'claimed_companies',
   'ignored_companies', 'onboarding', 'onboarding_version', 'onboarding_complete', 'gmail_account', 'gmail_tokens', 'disable_env_mailbox',
-  'agent_thread', 'agent_chat_history', 'pasted_jobs', 'mail_review']);
+  'agent_thread', 'agent_chat_history', 'pasted_jobs', 'mail_review', 'application_profile']);
 export const settingKey = (key, user = userId()) => (USER_KEYS.has(key) ? `user:${user}:${key}` : key);
 
 export function getSetting(key, fallback) {

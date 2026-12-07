@@ -51,6 +51,9 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS login_attempts_expiry ON login_attempts(expires_at);
 `);
 if (!db.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'picture')) db.exec('ALTER TABLE users ADD COLUMN picture TEXT');
+if (!db.prepare('PRAGMA table_info(login_attempts)').all().some((c) => c.name === 'extension_return')) {
+  db.exec('ALTER TABLE login_attempts ADD COLUMN extension_return INTEGER NOT NULL DEFAULT 0');
+}
 
 function cookie(req, name) {
   const value = (req.headers.cookie || '').split(';').map((part) => part.trim())
@@ -95,7 +98,8 @@ export function createAuth({ origin, clientId, clientSecret, allowedEmail = '', 
     res.set('Cache-Control', 'no-store');
     if (!allowLogin(req.ip)) return res.status(429).send('Too many sign-in requests. Try again shortly.');
     if (!enabled) return res.redirect('/login?error=unavailable');
-    if (req.get('host') !== appUrl.host) return res.redirect(new URL('/auth/google', appUrl).href);
+    const extensionReturn = req.query.extension === '1';
+    if (req.get('host') !== appUrl.host) return res.redirect(new URL(extensionReturn ? '/auth/google?extension=1' : '/auth/google', appUrl).href);
     const browser = cookie(req, loginCookie(secure)) || token();
     const state = token();
     const verifier = token();
@@ -104,8 +108,8 @@ export function createAuth({ origin, clientId, clientSecret, allowedEmail = '', 
     db.prepare('DELETE FROM login_attempts WHERE expires_at<=?').run(now);
     if (db.prepare('SELECT COUNT(*) AS count FROM login_attempts').get().count >= 2000)
       return res.status(429).send('Too many sign-in attempts. Try again shortly.');
-    db.prepare('INSERT INTO login_attempts VALUES(?,?,?,?,?)')
-      .run(digest(state), digest(browser), verifier, nonce, now + LOGIN_LIFETIME);
+    db.prepare('INSERT INTO login_attempts(state_hash,browser_hash,verifier,nonce,expires_at,extension_return) VALUES(?,?,?,?,?,?)')
+      .run(digest(state), digest(browser), verifier, nonce, now + LOGIN_LIFETIME, Number(extensionReturn));
     res.cookie(loginCookie(secure), browser, { ...cookieOptions(secure), maxAge: LOGIN_LIFETIME });
     const url = new URL(google.generateAuthUrl({
       response_type: 'code',
@@ -126,7 +130,7 @@ export function createAuth({ origin, clientId, clientSecret, allowedEmail = '', 
     if (!enabled || !browser || typeof state !== 'string' || !validToken(state))
       return res.redirect('/login?error=invalid');
     const attempt = db.prepare(`DELETE FROM login_attempts
-      WHERE state_hash=? AND browser_hash=? AND expires_at>? RETURNING verifier,nonce`)
+      WHERE state_hash=? AND browser_hash=? AND expires_at>? RETURNING verifier,nonce,extension_return`)
       .get(digest(state), digest(browser), Date.now());
     if (!attempt || error || typeof code !== 'string' || !code || code.length > 2048)
       return res.redirect('/login?error=invalid');
@@ -162,7 +166,7 @@ export function createAuth({ origin, clientId, clientSecret, allowedEmail = '', 
       }
       res.clearCookie(loginCookie(secure), cookieOptions(secure));
       res.cookie(sessionCookie(secure), session, { ...cookieOptions(secure), maxAge: SESSION_LIFETIME });
-      return res.redirect('/');
+      return res.redirect(attempt.extension_return ? '/extension/authorize' : '/');
     } catch (cause) {
       const locked = /not allowed/.test(cause.message);
       return res.redirect(locked ? '/login?error=account' : '/login?error=failed');

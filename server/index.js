@@ -25,6 +25,7 @@ const { aiStatus } = await import('./ai/openrouter.js');
 const { api } = await import('./api/index.js');
 const { log } = await import('./core/bus.js');
 const { recentCompanyJobs } = await import('./discovery/company-jobs.js');
+const { extensionRouters } = await import('./api/extension.js');
 
 await setupWorkspace();
 
@@ -36,9 +37,12 @@ app.set('trust proxy', 1); // behind Railway's proxy
 // PDF uploads parse their own larger body; everything else is capped at 1 MB.
 const json = express.json({ limit: '1mb' });
 app.use((req, res, next) => (req.path === '/api/profile/documents' ? next() : json(req, res, next)));
+const extension = extensionRouters({ origin });
 app.use((req, res, next) => {
   res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer' });
   if (secure) res.set('Strict-Transport-Security', 'max-age=31536000');
+  // The extension API validates its own extension origin and bearer credentials.
+  if (req.path.startsWith('/api/extension/')) return next();
   if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
     const requestOrigin = req.get('Origin');
     if ((requestOrigin && requestOrigin !== origin) || req.headers['sec-fetch-site'] === 'cross-site')
@@ -46,6 +50,8 @@ app.use((req, res, next) => {
   }
   next();
 });
+app.use('/api/extension', extension.app);
+app.use('/extension', extension.web);
 
 const publicDir = path.join(here, '..', 'public');
 // The landing page stays reachable while signed in or midway through setup.
