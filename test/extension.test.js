@@ -40,6 +40,37 @@ test('field mapping respects confirmed profile facts and leaves sensitive answer
   });
 });
 
+test('the model maps ambiguous controls to saved facts and cannot invent factual answers', async (t) => {
+  const before = process.env.OPENROUTER_API_KEY;
+  process.env.OPENROUTER_API_KEY = 'fixture';
+  t.after(() => { if (before === undefined) delete process.env.OPENROUTER_API_KEY; else process.env.OPENROUTER_API_KEY = before; });
+  let requested;
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    requested = JSON.parse(options.body);
+    return Response.json({ choices: [{ message: { content: JSON.stringify({ answers: [
+      { id: 'where', fact: 'city', value: 'Fabricated city' },
+      { id: 'date', value: '2026-12-07' },
+      { id: 'why', value: 'I build APIs.' },
+      { id: 'reference', fact: 'email' },
+    ] }) } }] });
+  });
+  await asUser('model-mapping', async () => {
+    saveApplicationProfile({ city: 'Toronto' });
+    const result = await planApplication({ account: { email: 'asha@example.com' }, rawFields: [
+      { id: 'where', type: 'combobox', label: 'Where do you currently live?' },
+      { id: 'date', type: 'date', label: 'Available start date' },
+      { id: 'why', type: 'textarea', label: 'Why this role?' },
+      { id: 'reference', type: 'email', label: 'Reference email' },
+      { id: 'done', type: 'email', label: 'Email address', filled: true },
+    ] });
+    assert.ok(requested.model);
+    const input = JSON.stringify(requested.messages[1].content);
+    assert.ok(!input.includes('Reference email') && !input.includes('Email address'));
+    assert.deepEqual(result.suggestions.map(({ id, value }) => [id, value]), [['where', 'Toronto'], ['why', 'I build APIs.']]);
+    assert.deepEqual(result.manual, ['date', 'reference']);
+  });
+});
+
 test('extension sign-in binds a single-use code to the existing Google account and scopes résumé and tracker access', async (t) => {
   const session = token(), verifier = token(), state = token();
   const userId = 'ext-user';
@@ -73,6 +104,12 @@ test('extension sign-in binds a single-use code to the existing Google account a
   assert.equal(connected.account.email, 'asha@example.com');
   assert.equal((await post('/api/extension/token', { code, verifier }, extensionHeaders)).status, 401);
   const credentials = { ...extensionHeaders, Authorization: 'Bearer ' + connected.token };
+  const queued = await post('/api/extension/plan?async=1', { fields: [{ id: 'email', type: 'email', label: 'Email address' }] }, credentials);
+  assert.equal(queued.status, 202);
+  const { planId } = await queued.json();
+  assert.equal((await fetch(base + '/api/extension/plan/' + planId, { headers: extensionHeaders })).status, 401);
+  const plan = await (await fetch(base + '/api/extension/plan/' + planId, { headers: credentials })).json();
+  assert.equal(plan.suggestions[0].value, connected.account.email);
   assert.equal((await fetch(base + '/api/extension/documents/' + own.id, { headers: credentials })).status, 200);
   assert.equal((await fetch(base + '/api/extension/documents/' + other.id, { headers: credentials })).status, 404);
   const job = { title: 'Engineer', employer: 'Fixture', url: 'https://example.com/job?utm_source=portal' };

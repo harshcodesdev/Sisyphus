@@ -36,6 +36,7 @@ export function extensionRouters({ origin, allowedIds = process.env.EXTENSION_ID
   const allowed = new Set(allowedIds.split(',').map((id) => id.trim()).filter(validId));
   const web = express.Router();
   const app = express.Router();
+  const plans = new Map();
   const accountFor = (req) => {
     const account = currentSession(req, secure);
     return account && !isGuestSub(account.google_sub) ? account : null;
@@ -116,7 +117,26 @@ export function extensionRouters({ origin, allowedIds = process.env.EXTENSION_ID
     res.json({ ok: true });
   });
   app.post('/plan', wrap(async (req, res) => {
-    res.json(await planApplication({ rawFields: req.body?.fields, job: req.body?.job, account: req.account, generate: req.body?.generate !== false }));
+    const request = { rawFields: req.body?.fields, job: req.body?.job, account: req.account, generate: req.body?.generate !== false };
+    if (req.query.async !== '1' || !request.generate) return res.json(await planApplication(request));
+    const now = Date.now();
+    for (const [id, task] of plans) if (task.expiresAt <= now) plans.delete(id);
+    if (plans.size >= 150 || [...plans.values()].filter((task) => task.user === req.account.id && task.status === 'pending').length >= 3) {
+      return res.status(429).json({ error: 'Autofill is already working. Try again shortly.' });
+    }
+    const id = randomToken();
+    const task = { user: req.account.id, extensionId: req.extensionId, status: 'pending', expiresAt: now + 240_000 };
+    plans.set(id, task);
+    planApplication(request).then((result) => Object.assign(task, { status: 'ready', result }), () => { task.status = 'failed'; });
+    return res.status(202).json({ planId: id });
+  }));
+  app.get('/plan/:id', wrap((req, res) => {
+    const task = plans.get(req.params.id);
+    if (!task || task.expiresAt <= Date.now() || task.user !== req.account.id || task.extensionId !== req.extensionId) {
+      return res.status(404).json({ error: 'The autofill session ended. Try Autofill again.' });
+    }
+    if (task.status === 'failed') return res.status(500).json({ error: 'AI couldn’t finish this step.' });
+    return res.json(task.status === 'ready' ? task.result : { pending: true });
   }));
   app.get('/documents/:id', wrap((req, res) => {
     const doc = listDocuments().find(({ id, kind }) => id === req.params.id && kind === 'resume');

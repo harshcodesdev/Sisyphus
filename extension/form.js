@@ -1,11 +1,11 @@
 (() => {
   if (globalThis.SisyphusForm) return;
-  const ids = new WeakMap();
+  const ids = new Map();
   let counter = 0;
   const compact = (value, limit = 220) => String(value || '').replace(/\s+/g, ' ').trim().slice(0, limit);
-  const controlId = (element) => {
-    if (!ids.has(element)) ids.set(element, 'f' + ++counter);
-    return ids.get(element);
+  const controlId = (key) => {
+    if (!ids.has(key)) ids.set(key, 'f' + ++counter);
+    return ids.get(key);
   };
   const suppressed = /^(hidden|submit|button|reset|image|password|search|range|color|time|month|week)$/;
   const addressOrPayment = /\b(?:cc-[\w-]+|one-time-code|current-password|new-password)\b/i;
@@ -39,17 +39,30 @@
     return compact(aria.join(' ') || element.getAttribute('aria-label') ||
       [...(element.labels || [])].map(textOf).join(' ') ||
       textOf(element.closest('label')) || element.getAttribute('placeholder') ||
+      (element.type === 'file' && fileRegion(element)?.label) ||
       element.name?.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[^\w]+/g, ' ') ||
-      element.id?.replace(/[-_]+/g, ' '));
+      element.id?.replace(/[-_]+/g, ' ') || element.closest('.field,.form-field,.form-group,.application-question')?.querySelector('label,legend,[data-label]')?.textContent);
+  }
+
+  function fileRegion(element) {
+    let node = element.parentElement;
+    for (let depth = 0; node && depth < 3; depth++, node = node.parentElement) {
+      if (!node.getClientRects().length || node.closest('[aria-hidden="true"],[inert],[hidden]')) return null;
+      const text = node.textContent || '';
+      if (text.length > 520 || node.querySelectorAll('input[type="file"]').length !== 1) continue;
+      const name = text.match(/(?:cover\s*letter|motivation\s*letter|r[eé]sum[eé]|\bcv\b|curriculum vitae)/i)?.[0];
+      if (name && /upload|attach|browse|drop/i.test(text)) return { label: name };
+    }
+    return null;
   }
 
   function visible(element) {
-    if (!element.isConnected || element.matches(':disabled,[readonly],[aria-disabled="true"]') ||
-        element.closest('[inert],[hidden],[aria-hidden="true"]')) return false;
+    if (!element.isConnected || element.matches(':disabled,[readonly]:not([role="combobox"]),[aria-disabled="true"]') ||
+        (element.type === 'file' ? element.parentElement : element)?.closest('[inert],[hidden],[aria-hidden="true"]')) return false;
     const win = element.ownerDocument.defaultView;
     if (!win) return false;
     const style = win.getComputedStyle(element);
-    if (style.visibility === 'hidden' || style.display === 'none') return false;
+    if (style.visibility === 'hidden' || style.display === 'none') return element.type === 'file' && Boolean(fileRegion(element));
     if (element.getClientRects().length && (style.opacity !== '0' || element.type === 'file')) return true;
     return element.type === 'file' && [...(element.labels || [])].some((label) => label.getClientRects().length && win.getComputedStyle(label).visibility !== 'hidden');
   }
@@ -57,24 +70,29 @@
   function scan() {
     const fields = [];
     const nodes = new Map();
-    for (const root of roots()) {
-      const elements = [...root.querySelectorAll('input, textarea, select, [contenteditable="true"][role="textbox"]')];
+    for (const [rootIndex, root] of roots().entries()) {
+      const elements = [...root.querySelectorAll('input, textarea, select, [role="combobox"], [contenteditable="true"]')];
       const radioGroups = new Map();
+      const counts = new Map();
       for (const el of elements) {
         if (!visible(el) || el.tagName === 'SELECT' && el.multiple) continue;
-        const type = el.tagName === 'SELECT' ? 'select' : el.tagName === 'TEXTAREA' || el.isContentEditable ? 'textarea' : el.type;
+        const owner = el.form || el.closest('form,[role="form"]');
+        const ownerName = compact([owner?.getAttribute('role'), owner?.getAttribute('aria-label'), owner?.id, owner?.getAttribute('action')].join(' '));
+        if (/newsletter|subscribe|\bsearch\b|log\s?in|sign\s?in|(?:^|\W)checkout(?:$|\W)/i.test(ownerName)) continue;
+        const type = el.tagName === 'SELECT' ? 'select' : el.getAttribute('role') === 'combobox' ? 'combobox'
+          : el.tagName === 'TEXTAREA' || el.isContentEditable ? 'textarea' : el.type;
         if (suppressed.test(type) || !type || addressOrPayment.test(el.autocomplete || '')) continue;
         let groupLabel = label(el);
         let options = [];
         let group = [el];
         if (type === 'radio') {
-          const owner = el.form || el.closest('[role="radiogroup"],fieldset') || root;
-          const seen = radioGroups.get(owner) || new Set();
+          const radioOwner = el.form || el.closest('[role="radiogroup"],fieldset') || root;
+          const seen = radioGroups.get(radioOwner) || new Set();
           if (el.name && seen.has(el.name)) continue;
           if (el.name) seen.add(el.name);
-          radioGroups.set(owner, seen);
+          radioGroups.set(radioOwner, seen);
           group = el.name ? elements.filter((item) => item.type === 'radio' && item.name === el.name &&
-            (item.form || item.closest('[role="radiogroup"],fieldset') || root) === owner && visible(item)) : [el];
+            (item.form || item.closest('[role="radiogroup"],fieldset') || root) === radioOwner && visible(item)) : [el];
           const container = el.closest('fieldset,[role="radiogroup"]');
           groupLabel = compact(container?.querySelector('legend')?.textContent || (container && label(container)) || el.name || groupLabel);
           options = group.map((item) => ({ value: item.value, label: label(item) || item.value }));
@@ -82,12 +100,16 @@
         if (!groupLabel) continue;
         if (type === 'select') options = [...el.options].filter((option) => !option.disabled && option.value)
           .slice(0, 80).map((option) => ({ value: option.value, label: compact(option.textContent) }));
-        const id = controlId(el);
+        const key = [rootIndex, type, el.name, groupLabel, el.autocomplete].join('|');
+        const ordinal = counts.get(key) || 0;
+        counts.set(key, ordinal + 1);
+        const id = controlId(key + '|' + ordinal);
         const hint = compact([el.name, ...((el.getAttribute('aria-describedby') || '').split(/\s+/)
           .map((key) => root.getElementById?.(key)?.textContent))].filter(Boolean).join(' '));
         fields.push({
           id, label: groupLabel, hint, type, options, autocomplete: el.autocomplete || '',
           required: group.some((item) => item.required || item.getAttribute('aria-required') === 'true'),
+          filled: populated(el, group, type),
           maxLength: el.maxLength > 0 ? el.maxLength : undefined,
           acceptsPdf: !el.accept || /(?:^|,)\s*(?:\.pdf|application\/pdf|application\/\*|\*\/\*)\s*(?:,|$)/i.test(el.accept),
         });
@@ -96,6 +118,34 @@
       }
     }
     return { fields, nodes };
+  }
+
+  function populated(el, group = [el], type = el.type) {
+    if (type === 'file') return Boolean(el.files?.length);
+    if (type === 'radio' || type === 'checkbox') return group.some((item) => item.checked);
+    if (el.isContentEditable) return Boolean(el.textContent.trim());
+    if (type === 'combobox') return el.dataset.sisyphusFilled === 'true' || Boolean(compact(el.value || el.getAttribute('aria-valuetext')));
+    if (type === 'select' || el.tagName === 'SELECT') {
+      const option = el.selectedOptions?.[0];
+      return Boolean(option?.value && !option.disabled && !/^(?:select|choose|please select)(?:\s|\W|$)/i.test(compact(option.textContent)));
+    }
+    return Boolean(compact(el.value));
+  }
+
+  function findApplyControl() {
+    const candidates = roots().flatMap((root) => [...root.querySelectorAll('a[href],button[type="button"],button:not([type])')]);
+    const matching = candidates.filter((el) => {
+      if (!visible(el) || el.closest('form') || !/^(?:apply(?: now| (?:for|to) (?:this (?:job|role|position)|job))?|start application)$/i.test(compact(el.textContent, 75))) return false;
+      if (el.tagName !== 'A') return true;
+      try { return new URL(el.href).origin === location.origin; } catch { return false; }
+    });
+    if (matching.length === 1 || matching.length > 1 && matching.every((el) => el.tagName === 'A' && el.href === matching[0].href)) return matching[0];
+  }
+
+  function nextControl() {
+    const choices = roots().flatMap((root) => [...root.querySelectorAll('form button[type="button"], [role="form"] button[type="button"], [role="dialog"] button[type="button"], button[type="button"][data-step]')])
+      .filter((el) => visible(el) && /^(?:next|next step|continue|continue to (?:next step|review))$/i.test(compact(el.textContent || el.value, 55)));
+    return choices.length === 1 ? choices[0] : null;
   }
 
   function applicationSteps() {
@@ -141,7 +191,7 @@
       target.textContent = answer.value;
     } else {
       if (target.type === 'checkbox' || target.type === 'password') return 'unsupported';
-      if (target.value.trim()) return 'existing';
+      if (populated(target)) return 'existing';
       const proto = target.tagName === 'SELECT' ? win.HTMLSelectElement.prototype
         : target.tagName === 'TEXTAREA' ? win.HTMLTextAreaElement.prototype : win.HTMLInputElement.prototype;
       const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
@@ -152,6 +202,32 @@
     fire(target);
     flash(target);
     return 'filled';
+  }
+
+  async function fillChoice(nodes, answer) {
+    const target = nodes?.[0];
+    if (!target || !visible(target) || target.getAttribute('role') !== 'combobox') return 'unsupported';
+    if (populated(target, nodes, 'combobox')) return 'existing';
+    // Only select an exact option from this control's explicitly associated listbox.
+    if (target.tagName === 'BUTTON' && target.getAttribute('type') !== 'button') return 'unsupported';
+    const root = target.getRootNode();
+    const listbox = () => {
+      const id = target.getAttribute('aria-controls') || target.getAttribute('aria-owns');
+      return id && (root.getElementById?.(id) || target.ownerDocument.getElementById(id));
+    };
+    if (target.getAttribute('aria-expanded') !== 'true') target.click();
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const menu = listbox();
+      const options = menu?.matches('[role="listbox"]') ? [...menu.querySelectorAll('[role="option"]')].filter(visible) : [];
+      const match = options.find((option) => compact(option.textContent).toLowerCase() === compact(answer.value).toLowerCase());
+      if (match) { match.click(); target.dataset.sisyphusFilled = 'true'; flash(target); return 'filled'; }
+      await new Promise((resolve) => setTimeout(resolve, 90));
+    }
+    if (target.getAttribute('aria-expanded') === 'true') {
+      const win = target.ownerDocument.defaultView;
+      target.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    }
+    return 'unsupported';
   }
 
   function flash(element) {
@@ -220,5 +296,5 @@
     return new File([pdf], 'cover-letter.pdf', { type: 'application/pdf' });
   }
 
-  globalThis.SisyphusForm = { roots, scan, fill, applicationSteps, jobDetails, coverPdf };
+  globalThis.SisyphusForm = { roots, scan, fill, fillChoice, findApplyControl, nextControl, applicationSteps, jobDetails, coverPdf };
 })();

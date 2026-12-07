@@ -97,7 +97,7 @@ chrome.tabs.onUpdated.addListener((id, change, tab) => {
     const saved = state[key];
     if (!saved) return;
     if (new URL(tab.url).origin !== saved.origin) return;
-    if (saved.active) await inject(id);
+    if (saved.active || saved.attempted) await inject(id);
   }).catch(() => {});
 });
 
@@ -125,7 +125,7 @@ async function handle(message, sender) {
       return next;
     }
     case 'sisyphus:submit-intent':
-      if (saved.active) await chrome.storage.session.set({ [key]: { ...saved, attempted: true } });
+      if (saved.active || saved.card) await chrome.storage.session.set({ [key]: { ...saved, attempted: true } });
       return {};
     case 'sisyphus:plan': {
       // The content script owns the run, even if the toolbar or its panel is closed.
@@ -133,11 +133,14 @@ async function handle(message, sender) {
       if (reads.has(requestKey)) throw new Error('A form analysis is already running.');
       const task = (async () => {
         await chrome.storage.session.set({ [key]: { ...saved, active: true, job: saved.job || message.job } });
-        return api('/plan', { method: 'POST', body: { fields: message.fields, job: saved.job || message.job, generate: message.generate } });
+        return api(message.generate ? '/plan?async=1' : '/plan', { method: 'POST', body: { fields: message.fields, job: saved.job || message.job, generate: message.generate } });
       })();
       reads.set(requestKey, task);
       try { return await task; } finally { reads.delete(requestKey); }
     }
+    case 'sisyphus:poll-plan':
+      if (!/^[A-Za-z0-9_-]{43}$/.test(message.planId || '')) throw new Error('Invalid autofill session.');
+      return api('/plan/' + message.planId);
     case 'sisyphus:file':
       if (!/^[a-f0-9]{8}$/.test(message.documentId || '')) throw new Error('Select a valid résumé.');
       return api('/documents/' + message.documentId);
@@ -145,7 +148,7 @@ async function handle(message, sender) {
       const job = message.job || saved.job;
       if (!job || (new URL(job.url).origin !== saved.origin && job.url !== saved.job?.url)) throw new Error('Choose a job URL on this site.');
       const card = await api('/jobs', { method: 'POST', body: { job, applied: message.applied === true } });
-      await chrome.storage.session.set({ [key]: { ...saved, job, card, active: true, attempted: message.applied === true ? false : saved.attempted } });
+      await chrome.storage.session.set({ [key]: { ...saved, job, card, active: message.applied === true ? false : saved.active, attempted: message.applied === true ? false : saved.attempted } });
       return card;
     }
     case 'sisyphus:reset':

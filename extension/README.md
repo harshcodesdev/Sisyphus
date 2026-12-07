@@ -13,12 +13,11 @@ If the authorization window says it could not load, open `/extension/authorize` 
 
 ## Apply and track
 
-- **Save job** adds the current posting to the Jobs tracker. Edit the title, company or location first if the posting metadata is incomplete.
-- If you want to autofill your phone or current location, save them under **Application contact details** in the panel. These are stored in your own Sisyphus workspace.
-- Open the form and choose **Find fields**. Review the suggested answers. Check the résumé or cover letter you want to attach, then choose **Fill selected**. Upload résumé PDFs under **Profile** in Sisyphus. For cover-letter fields, the extension can draft editable copy and create a PDF.
-- Use the site’s **Next** button and review the newly revealed fields. Processing stays in the tab when you hide the panel. The extension resumes across same-origin navigation while Chrome retains permission. After a cross-origin redirect, click the toolbar icon and choose **Continue** for the previous job.
-- Submit on the job site. On supported confirmation screens, the tracker updates to **Applied**. If the site has no recognizable confirmation, use **Mark applied** after submitting. Existing Interview, Offer and Closed stages are preserved.
+- **Save to Sisyphus** adds the posting to your Jobs tracker.
+- **Autofill** can open an unambiguous same-site application, insert saved profile details, use the configured OpenRouter model for harder mappings and written questions, and attach the latest saved résumé or a generated cover-letter PDF. Upload résumé PDFs under **Profile** in Sisyphus.
+- The extension can advance a recognized, numbered multi-step form when its required fields are filled and it has a dedicated Next button. On other forms, use the site’s Next button and Sisyphus will scan the next step. Hiding the panel keeps the run active. After a cross-origin redirect, click the toolbar icon and **Autofill** on the application site to continue the previous job.
+- Review the filled form and submit on the job site. Sisyphus updates the tracker to **Applied** when it recognizes the confirmation. If it cannot confirm the submission, update the card in the Jobs tracker.
 
-The extension supports native text inputs, text areas, single-select menus, radio groups, and compatible PDF upload fields. Sites with custom widgets, cross-origin frames, inaccessible fields, CAPTCHAs, or uploads requiring a trusted browser picker may need manual entry. Existing answers are kept. Sensitive questions, signatures and consent are left for you. Keep the tab open while working.
+The extension supports native text inputs, text areas, single-select menus, radio groups, compatible PDF upload fields, and accessible custom dropdowns with a linked listbox and an exact option match. Other custom widgets, cross-origin frames, CAPTCHAs, or uploads requiring a trusted browser picker may need manual entry. Existing answers are kept. Sensitive questions, signatures and consent are left for you. Keep the tab open while working.
 
-Application field labels, options and a short job description are sent to Sisyphus for mapping. Drafted answers use your saved profile context. Résumé files are retrieved only when you select them to fill. The extension runs only on pages you activate and keeps its scoped token in Chrome session storage. It does not submit any forms.
+Application field labels, options and a short job description are sent to Sisyphus for mapping. Drafted answers use your saved profile context. A résumé file is retrieved when Autofill finds a compatible résumé field. The extension runs on pages you activate and keeps its scoped token in Chrome session storage. You submit the application.
