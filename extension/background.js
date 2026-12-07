@@ -107,6 +107,14 @@ async function handle(message, sender) {
   const key = tabKey(id), saved = (await chrome.storage.session.get(key))[key];
   if (!saved || new URL(sender.url).origin !== saved.origin) throw new Error('Click the Sisyphus toolbar icon to continue.');
   switch (message.type) {
+    case 'sisyphus:ashby': {
+      const { path, operation, answer, run } = message;
+      if (!/^\/[\w-]+\/[0-9a-f-]{36}$/i.test(path || '') || !['scan', 'fill', 'open'].includes(operation)) {
+        throw new Error('Invalid embedded application.');
+      }
+      if (operation === 'fill' && !saved.active) throw new Error('Start autofill first.');
+      return chrome.tabs.sendMessage(id, { type: 'sisyphus:ashby-frame', path, operation, answer, run });
+    }
     case 'sisyphus:resume': return { ...saved, appOrigin: await origin() };
     case 'sisyphus:account': return api('/me');
     case 'sisyphus:details': return api('/details', { method: 'POST', body: message.details });

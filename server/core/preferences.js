@@ -31,7 +31,7 @@ export const DEFAULT_PREFERENCES = {
   categories: ['software & ai'], jobTypes: ['full-time'], workplace: ['remote', 'hybrid'], locations: ['Bengaluru', 'Remote'],
   companySize: ['startup', 'small'], fundingStage: ['early', 'growth'], businessModel: ['product'], customers: ['b2b', 'b2c'],
   ...Object.fromEntries(Object.entries(RANGES).map(([k, [, , d]]) => [k, d])),
-  payCurrency: 'INR',
+  payCurrency: 'INR', autofillCurrentPay: false,
 };
 
 const clamp = (n, [min, max, fallback]) => (Number.isFinite(Number(n)) ? Math.min(max, Math.max(min, Math.round(Number(n)))) : fallback);
@@ -53,6 +53,7 @@ function normalize(p) {
   out.locations = [...new Set((Array.isArray(p.locations) ? p.locations : String(p.locations || '').split(','))
     .map((s) => String(s).trim().slice(0, 60)).filter(Boolean))].slice(0, 10);
   out.payCurrency = ['INR', 'USD'].includes(p.payCurrency) ? p.payCurrency : 'INR';
+  out.autofillCurrentPay = p.autofillCurrentPay === true;
   return out;
 }
 
@@ -60,7 +61,7 @@ function normalize(p) {
 // Returns the saved preferences and a list of what actually changed.
 export function updatePreferences(patch = {}) {
   const before = getPreferences();
-  const allowed = new Set([...Object.keys(OPTIONS), ...Object.keys(RANGES), 'locations', 'payCurrency']);
+  const allowed = new Set([...Object.keys(OPTIONS), ...Object.keys(RANGES), 'locations', 'payCurrency', 'autofillCurrentPay']);
   const merged = { ...before };
   for (const [key, value] of Object.entries(patch || {})) if (allowed.has(key)) merged[key] = value;
   const after = normalize(merged);
@@ -68,7 +69,10 @@ export function updatePreferences(patch = {}) {
   for (const key of allowed) {
     if (JSON.stringify(before[key]) !== JSON.stringify(after[key])) changes.push({ key, label: LABELS[key] || key, from: show(key, before[key]), to: show(key, after[key]) });
   }
-  if (changes.length) setSetting('preferences', after);
+  const confirmed = Array.isArray(before.screeningFields) ? before.screeningFields : [];
+  const screeningFields = [...new Set([...confirmed, ...['noticeDays', 'payMin', 'payMax'].filter((key) =>
+    typeof patch?.[key] === 'number' && Number.isFinite(patch[key]))])];
+  if (changes.length || screeningFields.length !== confirmed.length) setSetting('preferences', { ...after, screeningFields });
   return { preferences: after, changes };
 }
 
@@ -76,6 +80,7 @@ export const LABELS = {
   categories: 'Categories', jobTypes: 'Job type', workplace: 'Workplace', companySize: 'Company size', fundingStage: 'Funding stage',
   businessModel: 'Business model', customers: 'Customers', locations: 'Locations', noticeDays: 'Notice period',
   experienceYears: 'Experience', payMin: 'Expected pay, minimum', payMax: 'Expected pay, maximum', currentPay: 'Current pay',
+  autofillCurrentPay: 'Include current pay in autofill',
   dailyFounders: 'Founders per day', dailySends: 'Emails per day', payCurrency: 'Pay currency',
 };
 
@@ -103,7 +108,7 @@ export function preferencesSummary(p = getPreferences()) {
 
 // Changes to what matters for matching make the saved shortlist stale.
 export function preferencesKey(p = getPreferences()) {
-  const { dailySends, currentPay, payCurrency, ...rest } = p;
+  const { dailySends, currentPay, payCurrency, autofillCurrentPay, screeningFields, ...rest } = p;
   return createHash('sha1').update(JSON.stringify(rest)).digest('hex').slice(0, 12);
 }
 

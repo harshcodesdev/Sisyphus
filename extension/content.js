@@ -35,7 +35,7 @@
   const shell = $('.shell');
   let profile, job = forms.jobDetails(), card, active = false, attempted = false, busy = false, saving = false;
   let signature = '', seen = new Set(), applyOpened = false, advances = 0, filledTotal = 0, timer, syncing = false;
-  let previous, rerun = false;
+  let previous, rerun = false, embedWatch;
 
   function message(text, tone = 'idle') {
     const work = $('.work');
@@ -101,7 +101,33 @@
       profile = await send('account');
     }
   }
-  const shape = ({ fields }) => JSON.stringify(fields.map(({ id, type, label, options }) => [id, type, label, options.map(({ value }) => value)]));
+  function ashbyPath() {
+    const paths = new Set();
+    for (const iframe of document.querySelectorAll('iframe[src]')) {
+      if (!iframe.getClientRects().length || iframe.closest('[hidden],[aria-hidden="true"],[inert]') ||
+          getComputedStyle(iframe).visibility === 'hidden') continue;
+      const src = new URL(iframe.src);
+      if (src.origin !== 'https://jobs.ashbyhq.com') continue;
+      const path = src.pathname.replace(/\/(?:application|apply)?\/?$/, '');
+      if (/^\/[\w-]+\/[0-9a-f-]{36}$/i.test(path)) paths.add(path);
+    }
+    if (paths.size === 1) return paths.values().next().value;
+  }
+  async function scanApplication() {
+    const path = ashbyPath();
+    if (path) {
+      const embedded = await send('ashby', { operation: 'scan', path }).catch(() => null);
+      if (embedded && path === ashbyPath()) {
+        return { ...embedded, path, fields: embedded.fields.map((field) => ({ ...field, id: 'ashby-' + field.id })), nodes: new Map() };
+      }
+    }
+    return forms.scan();
+  }
+  function useEmbeddedJob(found) {
+    if (!found.path || !found.job?.title || found.job.title === job.title) return;
+    setJob({ ...job, title: found.job.title, location: found.job.location || job.location, description: found.job.description || job.description });
+  }
+  const shape = ({ fields, run }) => JSON.stringify([run, fields.map(({ id, type, label, options }) => [id, type, label, options.map(({ value }) => value)])]);
   const fileFrom = ({ name, data }) => new File([Uint8Array.from(atob(data), (ch) => ch.charCodeAt(0))], name, { type: 'application/pdf' });
   const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
   async function aiPlan(fields) {
@@ -126,17 +152,26 @@
     }));
   }
 
-  async function applyAnswers(result, original) {
+  async function applyAnswers(result, original, found) {
     const before = filledTotal;
     for (const answer of result.suggestions || []) {
       const originalField = original.get(answer.id);
       if (!originalField) continue;
       // A site can re-render validation or replace a field after another field changes.
-      const live = forms.scan();
+      const live = await scanApplication();
+      if (live.run !== found.run || live.path !== found.path) continue;
       const field = live.fields.find(({ id }) => id === answer.id);
       if (!field || field.filled || field.label !== originalField.label || field.type !== originalField.type) continue;
       try {
-        const file = answer.kind === 'resume' ? fileFrom(await send('file', { documentId: answer.documentId }))
+        const resume = answer.kind === 'resume' ? await send('file', { documentId: answer.documentId }) : null;
+        if (live.path) {
+          if (live.path !== ashbyPath()) continue;
+          const outcome = await send('ashby', { operation: 'fill', path: live.path, run: live.run,
+            answer: { id: field.id.slice(6), label: field.label, type: field.type, kind: answer.kind, value: answer.value, resume } });
+          if (outcome === 'filled') filledTotal++;
+          continue;
+        }
+        const file = resume ? fileFrom(resume)
           : answer.kind === 'cover' ? forms.coverPdf(answer.value) : null;
         const outcome = field.type === 'combobox' ? await forms.fillChoice(live.nodes.get(field.id), answer)
           : forms.fill(live.nodes.get(field.id), { value: answer.value, file });
@@ -170,6 +205,7 @@
         filledTotal = 0;
         applyOpened = false;
         advances = 0;
+        useEmbeddedJob(await scanApplication());
         await send('start', { job });
       } else if (!active || !profile) return;
 
@@ -177,23 +213,29 @@
       message('Finding application fields…', 'working');
       const scanned = toolCall('Scan application fields');
       finishCall = scanned;
-      let found = forms.scan();
+      let found = await scanApplication();
+      useEmbeddedJob(found);
       watchRoots();
+      if (!embedWatch && ashbyPath()) embedWatch = setInterval(() => {
+        if (!active || !ashbyPath()) { clearInterval(embedWatch); embedWatch = null; }
+        else if (!busy) schedule();
+      }, 1200);
       if (!found.fields.length && !applyOpened) {
-        const opener = forms.findApplyControl();
-        if (opener) {
+        const opener = !found.path && forms.findApplyControl();
+        const openedEmbedded = found.path && await send('ashby', { operation: 'open', path: found.path, run: found.run });
+        if (opener || openedEmbedded) {
           scanned('0 fields');
           const open = toolCall('Open application form');
           finishCall = open;
           applyOpened = true;
           message('Opening the application…', 'working');
-          if (opener.tagName === 'A' && opener.target === '_blank') location.assign(opener.href);
-          else opener.click();
-          for (let i = 0; i < 8 && !found.fields.length; i++) { await wait(150); found = forms.scan(); }
+          if (opener?.tagName === 'A' && opener.target === '_blank') location.assign(opener.href);
+          else opener?.click();
+          for (let i = 0; i < 8 && !found.fields.length; i++) { await wait(150); found = await scanApplication(); }
           open(found.fields.length ? found.fields.length + ' fields found' : 'Waiting for fields');
         }
       }
-      if (finishCall === scanned) scanned(found.fields.length + (found.fields.length === 1 ? ' field' : ' fields'));
+      if (finishCall === scanned) scanned(found.fields.length + (found.fields.length === 1 ? ' field' : ' fields') + (found.path ? ' in Ashby' : ''));
       finishCall = null;
       signature = shape(found);
       if (!found.fields.length) {
@@ -209,10 +251,12 @@
         finishCall = toolCall('Match saved profile');
         const basic = await send('plan', { job, fields: empty, generate: false });
         finishCall(basic.suggestions.length + ' matched');
-        finishCall = toolCall('Fill saved details');
-        finishCall(await applyAnswers(basic, original) + ' filled');
+        if (basic.suggestions.length) {
+          finishCall = toolCall('Fill saved details');
+          finishCall(await applyAnswers(basic, original, found) + ' filled');
+        }
         finishCall = null;
-        const remaining = forms.scan().fields.filter((field) => !field.filled && original.has(field.id));
+        const remaining = (await scanApplication()).fields.filter((field) => !field.filled && original.has(field.id));
         if (remaining.length && basic.needsAI !== false) {
           message('Working on the remaining questions…', 'working');
           const drafted = toolCall('Analyze remaining questions');
@@ -221,7 +265,7 @@
             drafted(result.warning ? 'Unavailable' : result.suggestions.length + ' matched', Boolean(result.warning));
             if (result.suggestions.length) {
               finishCall = toolCall('Fill suggested answers');
-              finishCall(await applyAnswers(result, original) + ' filled');
+              finishCall(await applyAnswers(result, original, found) + ' filled');
               finishCall = null;
             }
             warning = result.warning;
@@ -234,11 +278,11 @@
         }
       }
 
-      const final = forms.scan();
+      const final = await scanApplication();
       const remaining = final.fields.filter((field) => !field.filled);
       showManual(remaining);
       seen.add(signature);
-      if (shape(final) !== signature && final.fields.some(({ id }) => !found.nodes.has(id))) {
+      if (shape(final) !== signature && final.fields.some(({ id }) => !found.fields.some((field) => field.id === id))) {
         rerun = true;
         return;
       }
@@ -247,7 +291,7 @@
         step.current && step.current < step.total;
       const uploadedResumeStep = final.fields.length === 1 && final.fields[0].type === 'file' && final.fields[0].filled &&
         /r[eé]sum[eé]|\bcv\b/i.test(final.fields[0].label);
-      const next = (numberedStep || uploadedResumeStep) && advances < 6 && forms.nextControl();
+      const next = !found.path && (numberedStep || uploadedResumeStep) && advances < 6 && forms.nextControl();
       if (next) {
         finishCall = toolCall('Advance application step');
         advances++;
@@ -275,6 +319,7 @@
     controls();
     try {
       await ensureAccount();
+      useEmbeddedJob(await scanApplication());
       card = await send('track', { job, applied: false });
       if (!busy) message('Saved to your Jobs tracker.');
     } catch (error) { message(error.message, 'error'); }
@@ -316,7 +361,7 @@
       if (await checkConfirmation()) return;
       if (!active || !profile) return;
       watchRoots();
-      const next = shape(forms.scan());
+      const next = shape(await scanApplication());
       if (next === signature || seen.has(next)) return;
       if (busy) { rerun = true; return; }
       await start();

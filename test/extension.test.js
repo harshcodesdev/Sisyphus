@@ -9,6 +9,7 @@ const { db, q } = await import('../server/core/db.js');
 const { asUser } = await import('../server/core/context.js');
 const { addDocument } = await import('../server/research/documents.js');
 const { saveConfig } = await import('../server/core/config.js');
+const { updatePreferences } = await import('../server/core/preferences.js');
 const { planApplication, saveApplicationProfile } = await import('../server/api/extension-mapping.js');
 const { extensionRouters } = await import('../server/api/extension.js');
 const { readBoard } = await import('../server/outreach/board.js');
@@ -76,6 +77,52 @@ test('the model maps ambiguous controls to saved facts and cannot invent factual
       ['where', 'Toronto'], ['why', 'I build APIs.'], ['debug', 'I trace requests to isolate the failing dependency.'],
     ]);
     assert.deepEqual(result.manual, ['date', 'onsite', 'reference']);
+  });
+});
+
+test('screening questions use saved application context and require opt-in to fill current pay', async (t) => {
+  const before = process.env.OPENROUTER_API_KEY;
+  process.env.OPENROUTER_API_KEY = 'fixture';
+  t.after(() => { if (before === undefined) delete process.env.OPENROUTER_API_KEY; else process.env.OPENROUTER_API_KEY = before; });
+  let request;
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    request = JSON.parse(options.body);
+    return Response.json({ choices: [{ message: { content: JSON.stringify({ answers: [
+      { id: 'onsite', fact: 'workplace' },
+      { id: 'start', value: 'I can start tomorrow' },
+      { id: 'current', fact: 'expectedPay', value: '999 LPA' },
+      { id: 'expected', fact: 'expectedPay' },
+    ] }) } }] });
+  });
+  const rawFields = [
+    { id: 'onsite', label: 'Are you open to working on-site five days a week? *' },
+    { id: 'start', label: 'What would be your earliest availability or preferred start date if selected? *' },
+    { id: 'current', label: 'What is your Current CTC?*' },
+    { id: 'expected', label: 'What is your Expected CTC?*' },
+  ].map((field) => ({ ...field, type: 'text', maxLength: 200 }));
+  const account = { email: 'candidate@example.com' };
+  await asUser('screening', async () => {
+    updatePreferences({ currentPay: 14, locations: ['Bengaluru'] });
+    const fresh = await planApplication({ account, rawFields });
+    assert.deepEqual(fresh.suggestions, []);
+    assert.equal(request, undefined);
+    updatePreferences({ workplace: ['onsite'], noticeDays: 30, payMin: 18, payMax: 25 });
+    const basic = await planApplication({ account, rawFields, generate: false });
+    assert.equal(basic.needsAI, true);
+    const result = await planApplication({ account, rawFields });
+    assert.ok(request.model);
+    assert.ok(!JSON.stringify(request.messages).includes('Current CTC'));
+    const values = ({ suggestions }) => Object.fromEntries(suggestions.map(({ id, value }) => [id, value]));
+    assert.deepEqual(values(result), {
+      onsite: 'I am open to on-site work and can discuss the schedule.',
+      start: 'I can start after my 30-day notice period.',
+      expected: '18–25 LPA',
+    });
+    updatePreferences({ autofillCurrentPay: true, noticeDays: 0 });
+    const optedIn = values(await planApplication({ account, rawFields }));
+    assert.equal(optedIn.start, 'I am available to start immediately.');
+    assert.equal(optedIn.current, '14 LPA');
+    assert.ok(!JSON.stringify(request.messages).includes('14 LPA'));
   });
 });
 

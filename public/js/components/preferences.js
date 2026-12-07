@@ -49,7 +49,8 @@ export function preferencesHtml({ preferences: p, options: o, ranges: r }, candi
       ${group('Availability', '', slider('noticeDays', r.noticeDays, p.noticeDays, p))}</div>
     <div class="pref-section"><h3 class="sub">${icon('chart')}Pay</h3>
       ${group('Expected pay', 'Drag both ends', payRange(p, r.payMin))}
-      ${group('Current pay', 'Optional, never shared', slider('currentPay', r.currentPay, p.currentPay, p))}</div>
+      ${group('Current pay', 'Optional', slider('currentPay', r.currentPay, p.currentPay, p))}
+      <label><input type="checkbox" data-autofill-current-pay ${p.autofillCurrentPay ? 'checked' : ''}> Include current pay in application autofill</label></div>
     <div class="pref-section"><h3 class="sub">${icon('sparkle')}Companies</h3>
       ${group('Size', '', chips('companySize', o.companySize, p.companySize))}
       ${group('Funding stage', '', chips('fundingStage', o.fundingStage, p.fundingStage))}
@@ -124,6 +125,11 @@ export function bindPreferences(el, data, { onChange, onSkills }) {
     box.querySelector('.range-value b').textContent = `${p.payMin} to ${p.payMax}${p.payMax >= 100 ? '+' : ''} ${unit(p)}`;
   }
   el.addEventListener('input', (e) => {
+    if (e.target.matches('[data-autofill-current-pay]')) {
+      p.autofillCurrentPay = e.target.checked;
+      onChange({ autofillCurrentPay: p.autofillCurrentPay });
+      return;
+    }
     const input = e.target.closest('.range input');
     if (!input) return;
     const box = input.closest('[data-range]');
