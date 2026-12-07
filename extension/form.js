@@ -9,6 +9,7 @@
   };
   const suppressed = /^(hidden|submit|button|reset|image|password|search|range|color|time|month|week)$/;
   const addressOrPayment = /\b(?:cc-[\w-]+|one-time-code|current-password|new-password)\b/i;
+  const controls = 'input:not([type="hidden"]),textarea,select,[role="combobox"],[contenteditable="true"]';
 
   function roots() {
     const result = [];
@@ -26,20 +27,43 @@
     visit(document);
     return result;
   }
+  function labelText(node) {
+    if (!node) return '';
+    const copy = node.cloneNode(true);
+    // Keep the text of visual required markers even when they're aria-hidden.
+    for (const child of copy.querySelectorAll('input,select,textarea,button,svg,[hidden]')) child.remove();
+    return copy.textContent;
+  }
+
+  function nearbyLabel(element) {
+    // Some forms render a question above the widget without associating it with the input.
+    for (let node = element, depth = 0; node.parentElement && depth < 4; node = node.parentElement, depth++) {
+      const parent = node.parentElement;
+      for (let sibling = node.previousElementSibling, count = 0; sibling && count < 3; sibling = sibling.previousElementSibling, count++) {
+        if (sibling.matches(controls) || sibling.querySelector(controls)) break;
+        if (!sibling.matches('label,legend,div,span,p,strong,b,h2,h3,h4,h5,h6,[data-label]') ||
+            sibling.closest('[hidden],[aria-hidden="true"]') || !sibling.getClientRects().length) continue;
+        const explicit = sibling.matches('label') ? sibling : sibling.querySelector('label');
+        if (explicit?.htmlFor && explicit.htmlFor !== element.id) break;
+        const text = compact(labelText(explicit || sibling), 221);
+        if (!text || /^\d+\s+characters?\b/i.test(text)) continue;
+        if (text.length <= 220) return text;
+        break;
+      }
+      if (parent.matches('form,fieldset,[role="form"],[role="radiogroup"],main,body') ||
+          [...parent.querySelectorAll(controls)].some((control) => control !== element && control !== node && !control.contains(element))) break;
+    }
+    return '';
+  }
+
   function label(element) {
     const root = element.getRootNode();
-    // A wrapping label can contain a select. Its options are choices, not part of the question.
-    const textOf = (node) => {
-      if (!node) return '';
-      const copy = node.cloneNode(true);
-      for (const control of copy.querySelectorAll('input,select,textarea,button,[aria-hidden="true"]')) control.remove();
-      return copy.textContent;
-    };
-    const aria = (element.getAttribute('aria-labelledby') || '').split(/\s+/).map((id) => textOf(root.getElementById?.(id))).filter(Boolean);
+    const aria = (element.getAttribute('aria-labelledby') || '').split(/\s+/).map((id) => labelText(root.getElementById?.(id))).filter(Boolean);
     return compact(aria.join(' ') || element.getAttribute('aria-label') ||
-      [...(element.labels || [])].map(textOf).join(' ') ||
-      textOf(element.closest('label')) || element.getAttribute('placeholder') ||
+      [...(element.labels || [])].map(labelText).join(' ') || labelText(element.closest('label')) ||
       (element.type === 'file' && fileRegion(element)?.label) ||
+      (element.matches(controls) && !/^(?:radio|checkbox|file)$/.test(element.type) && nearbyLabel(element)) ||
+      element.getAttribute('placeholder') ||
       element.name?.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[^\w]+/g, ' ') ||
       element.id?.replace(/[-_]+/g, ' ') || element.closest('.field,.form-field,.form-group,.application-question')?.querySelector('label,legend,[data-label]')?.textContent);
   }
@@ -71,7 +95,7 @@
     const fields = [];
     const nodes = new Map();
     for (const [rootIndex, root] of roots().entries()) {
-      const elements = [...root.querySelectorAll('input, textarea, select, [role="combobox"], [contenteditable="true"]')];
+      const elements = [...root.querySelectorAll(controls)];
       const radioGroups = new Map();
       const counts = new Map();
       for (const el of elements) {
@@ -108,7 +132,7 @@
           .map((key) => root.getElementById?.(key)?.textContent))].filter(Boolean).join(' '));
         fields.push({
           id, label: groupLabel, hint, type, options, autocomplete: el.autocomplete || '',
-          required: group.some((item) => item.required || item.getAttribute('aria-required') === 'true'),
+          required: /\*\s*$/.test(groupLabel) || group.some((item) => item.required || item.getAttribute('aria-required') === 'true'),
           filled: populated(el, group, type),
           maxLength: el.maxLength > 0 ? el.maxLength : undefined,
           acceptsPdf: !el.accept || /(?:^|,)\s*(?:\.pdf|application\/pdf|application\/\*|\*\/\*)\s*(?:,|$)/i.test(el.accept),

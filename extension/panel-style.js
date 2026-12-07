@@ -13,6 +13,12 @@ button:hover{background:#eaf3ea}button:active{transform:scale(.97)}button:disabl
 .work{display:flex;align-items:center;gap:8px;margin:10px 0 0;padding:7px 8px;border-radius:8px;background:#eaf3eb;color:#2e5545;font-size:12px}.work p{margin:0}.work[data-tone=error]{background:#f9eeea;color:#81362b}
 .work i{display:none}.work[data-tone=working] i{display:block;width:11px;height:11px;flex:none;border:2px solid #91b9a2;border-top-color:#194736;border-radius:50%;animation:spin .75s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 details{margin-top:8px;font-size:12px;color:#486055}summary{cursor:pointer}ul{padding-left:19px;margin:4px 0 0}
+.activity ol{list-style:none;margin:5px 0 0;padding:0;max-height:140px;overflow:auto;overscroll-behavior:contain}
+.activity li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:5px 0 5px 13px;position:relative;border-bottom:1px solid #dce7df}
+.activity li::before{content:'';position:absolute;left:1px;width:6px;height:6px;border-radius:50%;background:#509477}
+.activity li[data-state=running]::before{background:#a27338;animation:pulse 1s ease-in-out infinite alternate}
+.activity li[data-state=failed]::before{background:#ad634f}.activity li span:last-child{font-size:11px;color:#50675b}
+@keyframes pulse{to{opacity:.35}}
 footer{display:grid;grid-template-columns:1.28fr 1fr;gap:7px;padding:10px 13px;background:#ffffffe0;border-top:1px solid #e0e9e1}
 .launcher{position:fixed;bottom:22px;right:20px;pointer-events:auto;box-shadow:0 8px 24px #193f3845;background:#194736;color:white;border-color:#194736}.launcher:hover{background:#27684f}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

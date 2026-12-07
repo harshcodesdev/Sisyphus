@@ -19,6 +19,7 @@
       <main>
         <h1 data-title></h1><p class="company" data-company></p>
         <div class="work" hidden><i aria-hidden="true"></i><p data-status role="status"></p></div>
+        <details class="activity" hidden><summary>Autofill activity</summary><ol></ol></details>
         <details data-manual hidden><summary></summary><ul></ul></details>
       </main>
       <footer><button data-save>Save to Sisyphus</button><button class="primary" data-autofill>Autofill</button></footer>
@@ -41,6 +42,25 @@
     work.hidden = !text;
     work.dataset.tone = tone;
     $('[data-status]').textContent = text;
+  }
+  function toolCall(name) {
+    const activity = $('.activity');
+    const list = activity.querySelector('ol');
+    const row = document.createElement('li');
+    const label = document.createElement('span');
+    const state = document.createElement('span');
+    label.textContent = name;
+    state.textContent = 'Running…';
+    row.dataset.state = 'running';
+    row.append(label, state);
+    list.append(row);
+    if (list.childElementCount > 24) list.firstElementChild.remove();
+    activity.hidden = false;
+    if (activity.open) list.scrollTop = list.scrollHeight;
+    return (result, failed = false) => {
+      row.dataset.state = failed ? 'failed' : 'done';
+      state.textContent = result;
+    };
   }
   function setJob(posting) {
     job = posting;
@@ -107,6 +127,7 @@
   }
 
   async function applyAnswers(result, original) {
+    const before = filledTotal;
     for (const answer of result.suggestions || []) {
       const originalField = original.get(answer.id);
       if (!originalField) continue;
@@ -122,14 +143,20 @@
         if (outcome === 'filled') filledTotal++;
       } catch { /* this field stays in the manual list */ }
     }
+    return filledTotal - before;
   }
 
   async function start({ explicit = false } = {}) {
     if (busy) { rerun = true; return; }
     busy = true;
     controls();
+    let finishCall;
     try {
       if (explicit) {
+        const activity = $('.activity');
+        activity.querySelector('ol').replaceChildren();
+        activity.open = true;
+        showManual([]);
         await ensureAccount();
         if (previous) {
           const restored = await send('continue');
@@ -148,22 +175,30 @@
 
       if (await checkConfirmation()) return;
       message('Finding application fields…', 'working');
+      const scanned = toolCall('Scan application fields');
+      finishCall = scanned;
       let found = forms.scan();
       watchRoots();
       if (!found.fields.length && !applyOpened) {
         const opener = forms.findApplyControl();
         if (opener) {
+          scanned('0 fields');
+          const open = toolCall('Open application form');
+          finishCall = open;
           applyOpened = true;
           message('Opening the application…', 'working');
           if (opener.tagName === 'A' && opener.target === '_blank') location.assign(opener.href);
           else opener.click();
           for (let i = 0; i < 8 && !found.fields.length; i++) { await wait(150); found = forms.scan(); }
+          open(found.fields.length ? found.fields.length + ' fields found' : 'Waiting for fields');
         }
       }
+      if (finishCall === scanned) scanned(found.fields.length + (found.fields.length === 1 ? ' field' : ' fields'));
+      finishCall = null;
       signature = shape(found);
       if (!found.fields.length) {
         showManual([]);
-        message('Open the application form to continue.');
+        message('No application fields detected. Try Autofill again once the fields appear.');
         return;
       }
       const empty = found.fields.filter((field) => !field.filled);
@@ -171,16 +206,31 @@
       let warning;
       if (empty.length) {
         message('Filling saved details…', 'working');
+        finishCall = toolCall('Match saved profile');
         const basic = await send('plan', { job, fields: empty, generate: false });
-        await applyAnswers(basic, original);
+        finishCall(basic.suggestions.length + ' matched');
+        finishCall = toolCall('Fill saved details');
+        finishCall(await applyAnswers(basic, original) + ' filled');
+        finishCall = null;
         const remaining = forms.scan().fields.filter((field) => !field.filled && original.has(field.id));
         if (remaining.length && basic.needsAI !== false) {
           message('Working on the remaining questions…', 'working');
+          const drafted = toolCall('Analyze remaining questions');
           try {
             const result = await aiPlan(remaining);
-            await applyAnswers(result, original);
+            drafted(result.warning ? 'Unavailable' : result.suggestions.length + ' matched', Boolean(result.warning));
+            if (result.suggestions.length) {
+              finishCall = toolCall('Fill suggested answers');
+              finishCall(await applyAnswers(result, original) + ' filled');
+              finishCall = null;
+            }
             warning = result.warning;
-          } catch { warning = 'AI couldn’t finish this step.'; }
+          } catch {
+            drafted('Couldn’t finish', true);
+            finishCall?.('Couldn’t finish', true);
+            finishCall = null;
+            warning = 'AI couldn’t finish this step.';
+          }
         }
       }
 
@@ -199,14 +249,19 @@
         /r[eé]sum[eé]|\bcv\b/i.test(final.fields[0].label);
       const next = (numberedStep || uploadedResumeStep) && advances < 6 && forms.nextControl();
       if (next) {
+        finishCall = toolCall('Advance application step');
         advances++;
         message(step.current ? 'Opening step ' + (step.current + 1) + '…' : 'Opening the next step…', 'working');
         next.click();
+        finishCall('Next clicked');
         schedule();
         return;
       }
       message(warning || (filledTotal ? filledTotal + ' filled. Review before you submit.' : remaining.length ? 'Some fields need your input.' : 'Ready for your review.'));
-    } catch (error) { message(error.message, 'error'); }
+    } catch (error) {
+      finishCall?.('Couldn’t finish', true);
+      message(error.message, 'error');
+    }
     finally {
       busy = false;
       controls();

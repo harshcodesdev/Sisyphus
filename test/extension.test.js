@@ -33,10 +33,12 @@ test('field mapping respects confirmed profile facts and leaves sensitive answer
       { id: 'certify', label: 'I certify the information is correct', type: 'checkbox' },
       { id: 'visa', label: 'Will you need visa sponsorship?', type: 'radio', options: [{ label: 'No', value: 'n' }] },
       { id: 'salary', label: 'Salary expectations', type: 'textarea' },
+      { id: 'ctc', label: 'What is your Current CTC?*', type: 'text' },
     ] });
     assert.deepEqual(result.suggestions.map(({ id, value }) => [id, value]), [['name', 'Asha'], ['email', 'asha@example.com'], ['country', 'CA'], ['resume', 'Resume.pdf']]);
     assert.equal(result.suggestions.find(({ id }) => id === 'resume').documentId, doc.id);
-    assert.deepEqual(result.manual, ['word', 'certify', 'visa', 'salary']);
+    assert.deepEqual(result.manual, ['word', 'certify', 'visa', 'salary', 'ctc']);
+    assert.equal(result.needsAI, false);
   });
 });
 
@@ -51,6 +53,8 @@ test('the model maps ambiguous controls to saved facts and cannot invent factual
       { id: 'where', fact: 'city', value: 'Fabricated city' },
       { id: 'date', value: '2026-12-07' },
       { id: 'why', value: 'I build APIs.' },
+      { id: 'debug', value: 'I trace requests to isolate the failing dependency.' },
+      { id: 'onsite', value: 'Yes' },
       { id: 'reference', fact: 'email' },
     ] }) } }] });
   });
@@ -60,14 +64,18 @@ test('the model maps ambiguous controls to saved facts and cannot invent factual
       { id: 'where', type: 'combobox', label: 'Where do you currently live?' },
       { id: 'date', type: 'date', label: 'Available start date' },
       { id: 'why', type: 'textarea', label: 'Why this role?' },
+      { id: 'debug', type: 'text', label: 'How do you debug a production incident?', maxLength: 100 },
+      { id: 'onsite', type: 'textarea', label: 'Are you open to working on-site five days a week?' },
       { id: 'reference', type: 'email', label: 'Reference email' },
       { id: 'done', type: 'email', label: 'Email address', filled: true },
     ] });
     assert.ok(requested.model);
     const input = JSON.stringify(requested.messages[1].content);
-    assert.ok(!input.includes('Reference email') && !input.includes('Email address'));
-    assert.deepEqual(result.suggestions.map(({ id, value }) => [id, value]), [['where', 'Toronto'], ['why', 'I build APIs.']]);
-    assert.deepEqual(result.manual, ['date', 'reference']);
+    assert.ok(!input.includes('Reference email') && !input.includes('Email address') && !input.includes('working on-site'));
+    assert.deepEqual(result.suggestions.map(({ id, value }) => [id, value]), [
+      ['where', 'Toronto'], ['why', 'I build APIs.'], ['debug', 'I trace requests to isolate the failing dependency.'],
+    ]);
+    assert.deepEqual(result.manual, ['date', 'onsite', 'reference']);
   });
 });
 
